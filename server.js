@@ -10568,6 +10568,20 @@ function openAIChatFinishReasonToAnthropic(finishReason, content = []) {
   return "end_turn";
 }
 
+// OpenAI tool call arguments are a JSON string, but upstreams such as GLM may
+// stream an empty string, a bare value, or truncated JSON. Anthropic clients
+// abort the whole turn when input_json_delta is not valid JSON, so always hand
+// back a parseable object string.
+function normalizeToolArguments(tool) {
+  const raw = String(tool?.arguments ?? "").trim();
+  if (!raw) return "{}";
+  const parsed = parseJsonMaybe(raw);
+  if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return raw;
+  if (parsed !== null && Array.isArray(parsed)) return JSON.stringify({ value: parsed });
+  if (parsed !== null) return JSON.stringify({ value: parsed });
+  return JSON.stringify({ raw });
+}
+
 function openAIChatCompletionToResponse(upstreamJson, requestedModel) {
   const choice = upstreamJson.choices?.[0] || {};
   const message = choice.message || {};
@@ -12164,10 +12178,16 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
 
   const messageId = `msg_${Date.now()}`;
   let blockIndex = 0;
-  let inThinkingBlock = false;
-  let inTextBlock = false;
+  let activeBlock = null; // { index, kind }
   let sawAnyContent = false;
+  let sawToolUse = false;
   let finishReason = "end_turn";
+
+  // OpenAI streams tool calls keyed by index; Anthropic needs one tool_use
+  // content block per call, opened, fed input_json_delta chunks and closed.
+  const toolStates = new Map();
+  let nextToolSeq = 0;
+  let usage = null;
 
   writeAnthropicSse(clientRes, "message_start", {
     type: "message_start",
@@ -12183,22 +12203,37 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
     },
   });
 
-  const ensureTextBlock = () => {
-    if (inTextBlock) return;
-    if (inThinkingBlock) {
-      writeAnthropicSse(clientRes, "content_block_stop", {
-        type: "content_block_stop",
-        index: blockIndex,
-      });
-      inThinkingBlock = false;
-      blockIndex++;
-    }
-    inTextBlock = true;
+  // Anthropic requires one open content block at a time, so close the active
+  // block before opening the next one.
+  const closeActiveBlock = () => {
+    if (!activeBlock) return;
+    writeAnthropicSse(clientRes, "content_block_stop", {
+      type: "content_block_stop",
+      index: activeBlock.index,
+    });
+    activeBlock = null;
+  };
+
+  const openBlock = (kind, contentBlock) => {
+    closeActiveBlock();
+    activeBlock = { index: blockIndex, kind };
+    blockIndex++;
     writeAnthropicSse(clientRes, "content_block_start", {
       type: "content_block_start",
-      index: blockIndex,
-      content_block: { type: "text", text: "" },
+      index: activeBlock.index,
+      content_block: contentBlock,
     });
+    return activeBlock;
+  };
+
+  const ensureTextBlock = () => {
+    if (activeBlock?.kind === "text") return activeBlock;
+    return openBlock("text", { type: "text", text: "" });
+  };
+
+  const ensureThinkingBlock = () => {
+    if (activeBlock?.kind === "thinking") return activeBlock;
+    return openBlock("thinking", { type: "thinking", thinking: "", signature: "" });
   };
 
   await consumeSse(upstream.body, (_eventName, payloadText) => {
@@ -12206,11 +12241,11 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
     const payload = parseJsonMaybe(payloadText) || {};
     if (payload.error) {
       const message = payload.error.message || payload.error.code || payload.error.type || "Unknown upstream error";
-      ensureTextBlock();
+      const block = ensureTextBlock();
       sawAnyContent = true;
       writeAnthropicSse(clientRes, "content_block_delta", {
         type: "content_block_delta",
-        index: blockIndex,
+        index: block.index,
         delta: { type: "text_delta", text: `[upstream error] ${message}` },
       });
       return;
@@ -12219,76 +12254,94 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
     const choice = payload.choices?.[0] || {};
     const delta = choice.delta || {};
 
+    if (payload.usage) usage = payload.usage;
+
     if (choice.finish_reason) {
-      finishReason = openAIChatFinishReasonToAnthropic(choice.finish_reason);
+      finishReason = choice.finish_reason;
     }
 
     const reasoning = delta.reasoning_content || delta.reasoning || null;
-    if (reasoning && !inTextBlock) {
-      if (!inThinkingBlock) {
-        inThinkingBlock = true;
-        writeAnthropicSse(clientRes, "content_block_start", {
-          type: "content_block_start",
-          index: blockIndex,
-          content_block: { type: "thinking", thinking: "", signature: "" },
-        });
-      }
+    if (reasoning && activeBlock?.kind !== "text") {
+      const block = ensureThinkingBlock();
       sawAnyContent = true;
       writeAnthropicSse(clientRes, "content_block_delta", {
         type: "content_block_delta",
-        index: blockIndex,
+        index: block.index,
         delta: { type: "thinking_delta", thinking: String(reasoning) },
       });
     }
 
     const text = typeof delta.content === "string" ? delta.content : (openAIContentToText(delta.content) || (delta.text || ""));
     if (text) {
-      ensureTextBlock();
+      const block = ensureTextBlock();
       sawAnyContent = true;
       writeAnthropicSse(clientRes, "content_block_delta", {
         type: "content_block_delta",
-        index: blockIndex,
+        index: block.index,
         delta: { type: "text_delta", text },
       });
     }
+
+    // OpenAI chunks tool calls as partial fragments keyed by index. Buffer the
+    // fragments and flush each call as a complete tool_use block after the
+    // stream ends, since Anthropic blocks cannot be interleaved.
+    if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {
+      for (const toolDelta of delta.tool_calls) {
+        const key = Number.isInteger(toolDelta?.index) ? toolDelta.index : nextToolSeq;
+        if (!toolStates.has(key)) {
+          toolStates.set(key, {
+            seq: nextToolSeq++,
+            id: "",
+            name: "",
+            arguments: "",
+          });
+        }
+        const state = toolStates.get(key);
+        if (toolDelta?.id) state.id = String(toolDelta.id);
+        if (toolDelta?.function?.name) state.name += String(toolDelta.function.name);
+        if (toolDelta?.function?.arguments) state.arguments += String(toolDelta.function.arguments);
+        if (!sawToolUse) logInfo("openai_chat_as_anthropic_stream_tool_call", { request_id: requestId });
+        sawToolUse = true;
+      }
+    }
   });
 
-  if (inThinkingBlock) {
-    writeAnthropicSse(clientRes, "content_block_stop", {
-      type: "content_block_stop",
-      index: blockIndex,
-    });
-    inThinkingBlock = false;
-  } else if (inTextBlock) {
-    writeAnthropicSse(clientRes, "content_block_stop", {
-      type: "content_block_stop",
-      index: blockIndex,
-    });
-    inTextBlock = false;
-  } else {
-    ensureTextBlock();
-    if (!sawAnyContent) {
-      logInfo("openai_chat_as_anthropic_stream_empty", { request_id: requestId });
-      sawAnyContent = true;
+  closeActiveBlock();
+
+  if (sawToolUse) {
+    // Anthropic text blocks precede tool_use blocks; when no text streamed we
+    // simply start straight at the tool blocks.
+    const orderedTools = [...toolStates.values()].sort((left, right) => left.seq - right.seq);
+    for (const tool of orderedTools) {
+      const block = openBlock("tool_use", {
+        type: "tool_use",
+        id: tool.id || `toolu_${randomUUID()}`,
+        name: tool.name || "tool",
+        input: {},
+      });
       writeAnthropicSse(clientRes, "content_block_delta", {
         type: "content_block_delta",
-        index: blockIndex,
-        delta: {
-          type: "text_delta",
-          text: "[upstream returned no text] The provider completed the request without any OpenAI Chat content. Check the upstream model mapping and provider response.",
-        },
+        index: block.index,
+        delta: { type: "input_json_delta", partial_json: normalizeToolArguments(tool) },
       });
+      closeActiveBlock();
     }
-    writeAnthropicSse(clientRes, "content_block_stop", {
-      type: "content_block_stop",
-      index: blockIndex,
-    });
+  } else if (!sawAnyContent) {
+    logInfo("openai_chat_as_anthropic_stream_empty", { request_id: requestId });
+    ensureTextBlock();
+    closeActiveBlock();
   }
 
   writeAnthropicSse(clientRes, "message_delta", {
     type: "message_delta",
-    delta: { stop_reason: sawAnyContent ? finishReason : "end_turn", stop_sequence: null },
-    usage: { output_tokens: 0 },
+    delta: {
+      stop_reason: sawToolUse ? "tool_use" : (sawAnyContent ? finishReason : "end_turn"),
+      stop_sequence: null,
+    },
+    usage: {
+      input_tokens: usage?.prompt_tokens || 0,
+      output_tokens: usage?.completion_tokens || 0,
+    },
   });
   writeAnthropicSse(clientRes, "message_stop", { type: "message_stop" });
   clientRes.end();

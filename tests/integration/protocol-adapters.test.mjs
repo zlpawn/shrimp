@@ -1104,3 +1104,136 @@ test("Chat Completions client receives Anthropic tool_calls and reasoning in str
 });
 
 
+
+// Regression: the OpenAI Chat -> Anthropic stream converter used to drop
+// delta.tool_calls entirely and still report stop_reason "tool_use". Claude Code
+// then failed with "The model's tool call could not be parsed (retry also
+// failed)." This test replays the exact fragment shape GLM streams upstream.
+test("Claude Code receives OpenAI Chat streamed tool calls as parseable tool_use blocks", async (t) => {
+  const mock = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      const body = JSON.parse(raw);
+      assert.equal(body.stream, true);
+      assert.equal(body.tools?.[0]?.function?.name, "get_weather");
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      const chunk = (delta, finishReason = null, usage) => `data: ${JSON.stringify({
+        id: "chatcmpl-mock",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "glm-5.3-mock",
+        choices: [{ index: 0, delta, finish_reason: finishReason }],
+        ...(usage ? { usage } : {}),
+      })}\n\n`;
+      response.write(chunk({ role: "assistant", content: "" }));
+      response.write(chunk({
+        tool_calls: [{ id: "chatcmpl-tool-1", type: "function", function: { name: "get_weather", arguments: "" }, index: 0 }],
+        content: "",
+      }));
+      response.write(chunk({
+        tool_calls: [{ function: { name: "", arguments: "{\"city\": \"Beijing\"}" }, index: 0 }],
+        content: "",
+      }, "stop", { prompt_tokens: 12, completion_tokens: 7 }));
+      response.write("data: [DONE]\n\n");
+      response.end();
+    });
+  });
+  const mockPort = await listen(mock);
+  t.after(() => mock.close());
+
+  const reservation = http.createServer();
+  const gatewayPort = await listen(reservation);
+  await new Promise((resolve) => reservation.close(resolve));
+
+  const tempDir = await mkdtemp(path.join(tmpdir(), "local-ai-gateway-chat-tool-"));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+  const configFile = path.join(tempDir, "gateway.config.json");
+  await writeFile(configFile, JSON.stringify({
+    server: { host: "127.0.0.1", port: gatewayPort },
+    clients: {
+      code: {
+        endpoints: [{
+          id: "ep_chat_tool",
+          name: "mock-openai-chat",
+          type: "openai-chat",
+          base_url: `http://127.0.0.1:${mockPort}/v1`,
+          api_key: "env:MOCK_API_KEY",
+          models: ["glm-5.3-mock"],
+          model_mapping: {},
+        }],
+      },
+    },
+  }));
+
+  const gateway = spawn(process.execPath, ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      GATEWAY_CONFIG_FILE: configFile,
+      GATEWAY_NO_OPEN: "1",
+      GATEWAY_PORT: String(gatewayPort),
+      CLAUDE_3P_SYNC_DISABLED: "1",
+      CLAUDE_CODE_SYNC_DISABLED: "1",
+      MOCK_API_KEY: "test-key",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => {
+    if (gateway.exitCode == null) gateway.kill();
+  });
+  await waitForHealth(gatewayPort, gateway);
+
+  const result = await fetch(`http://127.0.0.1:${gatewayPort}/code/v1/messages`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer all",
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "anthropic.gateway.ep_chat_tool.glm-5.3-mock",
+      max_tokens: 64,
+      stream: true,
+      tools: [{
+        name: "get_weather",
+        description: "Get the weather for a city",
+        input_schema: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+      }],
+      messages: [{ role: "user", content: "Weather in Beijing?" }],
+    }),
+  });
+  const rawBody = await result.text();
+  assert.equal(result.status, 200, rawBody.slice(0, 500));
+  const stream = rawBody;
+
+  const blocks = [];
+  let stopReason = null;
+  for (const rawEvent of stream.split("\n\n")) {
+    if (!rawEvent.trim()) continue;
+    const eventName = /event: (.+)/.exec(rawEvent)?.[1];
+    const data = JSON.parse(/data: (.+)/.exec(rawEvent)?.[1] || "{}");
+    if (eventName === "content_block_start") {
+      blocks[data.index] = { ...data.content_block, partialJson: "", text: "" };
+    }
+    if (eventName === "content_block_delta") {
+      const block = blocks[data.index];
+      if (data.delta.type === "input_json_delta") block.partialJson += data.delta.partial_json;
+      if (data.delta.type === "text_delta") block.text += data.delta.text;
+    }
+    if (eventName === "message_delta") stopReason = data.delta.stop_reason;
+  }
+
+  assert.equal(stopReason, "tool_use");
+  const toolBlocks = blocks.filter((block) => block?.type === "tool_use");
+  assert.equal(toolBlocks.length, 1);
+  assert.equal(toolBlocks[0].name, "get_weather");
+  assert.equal(toolBlocks[0].id, "chatcmpl-tool-1");
+  // The client parses this exact string, so it must be valid JSON.
+  assert.deepEqual(JSON.parse(toolBlocks[0].partialJson), { city: "Beijing" });
+  // No placeholder text block should be injected when a tool call streamed.
+  assert.equal(blocks.some((block) => block?.type === "text" && block.text.includes("[upstream returned no text]")), false);
+});
