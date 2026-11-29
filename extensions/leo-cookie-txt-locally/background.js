@@ -15,6 +15,7 @@ import {
   validateTaskState,
   upsertActiveTask,
   clearActiveTask,
+  appendCreatedTabIds,
 } from "./task-state.mjs";
 import {
   pickTaskColor,
@@ -28,6 +29,9 @@ import {
   navigateTaskTab,
   closeTaskTab,
   closeTaskPlaceholder,
+  findOrCreateDedicatedTaskTab,
+  ungroupTaskGroup,
+  cleanupTaskTabsOnEnd,
 } from "./task-chrome.mjs";
 import {
   assertWaitParams,
@@ -56,7 +60,30 @@ function sleep(ms) {
 }
 
 const TASK_STATE_KEY = "leoLanternTaskState";
+const DEDICATED_WINDOW_KEY = "leoLanternDedicatedWindowId";
 let taskState = createEmptyTaskState();
+
+async function loadDedicatedWindowId() {
+  try {
+    const stored = await chrome.storage.session.get(DEDICATED_WINDOW_KEY);
+    const id = Number(stored?.[DEDICATED_WINDOW_KEY]);
+    if (!Number.isFinite(id) || id <= 0) return null;
+    await chrome.windows.get(id);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+async function saveDedicatedWindowId(windowId) {
+  const id = Number(windowId);
+  if (!Number.isFinite(id) || id <= 0) {
+    await chrome.storage.session.remove?.(DEDICATED_WINDOW_KEY).catch?.(() => {});
+    return null;
+  }
+  await chrome.storage.session.set({ [DEDICATED_WINDOW_KEY]: id });
+  return id;
+}
 
 async function loadTaskState() {
   const stored = await chrome.storage.session.get(TASK_STATE_KEY);
@@ -907,8 +934,9 @@ async function executeTask(task) {
     } else if (type === "task.start") {
       const sameWindow = params.sameWindow !== undefined ? Boolean(params.sameWindow) : false;
       const focus = Boolean(params.focus);
+      const forceNewWindow = Boolean(params.forceNewWindow);
       const color = pickTaskColor(params.color);
-      const title = params.title || (taskState.activeTask?.title) || "Agent Task";
+      const title = params.title || (taskState.activeTask?.title) || "AI 任务";
 
       let isTaskValid = false;
       if (taskState?.activeTask?.windowId) {
@@ -920,7 +948,12 @@ async function executeTask(task) {
         }
       }
 
-      const wasReused = shouldReuseActiveTask(taskState) && isTaskValid && !params.forceNew && !params.reset;
+      const wasReused =
+        shouldReuseActiveTask(taskState) &&
+        isTaskValid &&
+        !params.forceNew &&
+        !params.reset &&
+        !forceNewWindow;
       if (wasReused) {
         const patch = {};
         if (params.title) patch.title = params.title;
@@ -931,10 +964,26 @@ async function executeTask(task) {
           { focus },
           chrome
         );
+        if (!recovered.sameWindow && recovered.windowId != null) {
+          await saveDedicatedWindowId(recovered.windowId);
+        }
         await saveTaskState({ ...patched, activeTask: recovered });
       } else {
+        if (taskState.activeTask?.groupId != null) {
+          await ungroupTaskGroup(taskState.activeTask.groupId);
+        }
         await saveTaskState(createEmptyTaskState());
-        const windowId = await ensureTaskWindow({ sameWindow, focus });
+        const candidateWindowId =
+          !sameWindow && !forceNewWindow ? await loadDedicatedWindowId() : null;
+        const reusedDedicatedWindow = candidateWindowId != null;
+        const windowId = await ensureTaskWindow({
+          sameWindow,
+          focus,
+          windowId: candidateWindowId,
+        });
+        if (!sameWindow && windowId != null) {
+          await saveDedicatedWindowId(windowId);
+        }
         let claimedTabId = params.tabId ? Number(params.tabId) : null;
         if (!claimedTabId) {
           try {
@@ -942,8 +991,12 @@ async function executeTask(task) {
               // In sameWindow mode without explicit tabId, create a fresh tab rather than seizing user's active tab
               const createdTab = await chrome.tabs.create({ windowId, url: "about:blank", active: Boolean(focus) });
               if (createdTab?.id) claimedTabId = createdTab.id;
+            } else if (reusedDedicatedWindow) {
+              // Reuse the single dedicated Agent window by picking an unused blank tab or opening a fresh tab
+              const slot = await findOrCreateDedicatedTaskTab({ windowId, focus }, chrome);
+              if (slot?.tabId) claimedTabId = slot.tabId;
             } else {
-              // In dedicated window mode, find the initial tab created with that window
+              // In newly created dedicated window mode, reuse the initial tab created with that window
               const taskTabs = await chrome.tabs.query({ windowId });
               if (taskTabs.length && taskTabs[0].id) {
                 claimedTabId = taskTabs[0].id;
@@ -955,7 +1008,7 @@ async function executeTask(task) {
           } catch {}
         }
         let groupId = null;
-        if (claimedTabId && sameWindow) {
+        if (claimedTabId) {
           try {
             groupId = await ensureTaskGroup({
               windowId,
@@ -974,12 +1027,15 @@ async function executeTask(task) {
             groupId,
             claimedTabId,
             placeholderTabId: params.tabId ? null : claimedTabId,
+            createdTabIds: !params.tabId && claimedTabId ? [claimedTabId] : [],
           })
         );
       }
       result = await withTaskSummary({ started: true, reused: wasReused, sameWindow });
     } else if (type === "task.end") {
-      const closeGroup = Boolean(params.closeGroup);
+      const closeGroup = params.closeGroup !== undefined ? Boolean(params.closeGroup) : true;
+      const closeTabs = params.closeTabs !== undefined ? Boolean(params.closeTabs) : true;
+      const closeWindow = Boolean(params.closeWindow);
       if (pageHookTabId != null) {
         try {
           await readPageHookCapture(pageHookTabId, "", true);
@@ -994,15 +1050,24 @@ async function executeTask(task) {
       await detachAllDebuggers();
       const groupId = taskState.activeTask?.groupId;
       if (closeGroup && groupId != null) {
-        try {
-          const tabs = await chrome.tabs.query({ groupId });
-          const tabIds = tabs.map((tab) => tab.id).filter((id) => id != null);
-          if (tabIds.length) await chrome.tabs.ungroup(tabIds);
-        } catch {}
+        await ungroupTaskGroup(groupId);
       }
-      await closeTaskPlaceholder(taskState.activeTask);
+      const cleanup = await cleanupTaskTabsOnEnd(
+        { task: taskState.activeTask, closeTabs, closeWindow },
+        chrome
+      );
+      if (cleanup.closedWindow) {
+        await saveDedicatedWindowId(null);
+      } else if (!taskState.activeTask?.sameWindow && taskState.activeTask?.windowId != null) {
+        await saveDedicatedWindowId(taskState.activeTask.windowId);
+      }
       await saveTaskState(clearActiveTask(taskState));
-      result = await withTaskSummary({ ended: true, closedGroup: closeGroup });
+      result = await withTaskSummary({
+        ended: true,
+        closedGroup: closeGroup,
+        closedTabs: cleanup.closedTabs,
+        closedWindow: cleanup.closedWindow,
+      });
     } else if (type === "tabs.claim") {
       assertActiveTask(taskState);
       const { tabId } = assertClaimParams(params);
@@ -1028,13 +1093,20 @@ async function executeTask(task) {
         groupId,
         tabIds: [tabId],
       });
-      await closeTaskPlaceholder(taskState.activeTask, { keepTabId: tabId });
+      const closedPlaceholder = await closeTaskPlaceholder(taskState.activeTask, { keepTabId: tabId });
+      const prevCreated = Array.isArray(taskState.activeTask.createdTabIds)
+        ? taskState.activeTask.createdTabIds
+        : [];
+      const nextCreated = closedPlaceholder
+        ? prevCreated.filter((id) => Number(id) !== Number(taskState.activeTask.placeholderTabId))
+        : prevCreated;
       await saveTaskState(
         upsertActiveTask(taskState, {
           windowId: moved.windowId,
           groupId,
           claimedTabId: tabId,
           placeholderTabId: null,
+          createdTabIds: nextCreated,
           sameWindow,
         })
       );
@@ -1074,14 +1146,16 @@ async function executeTask(task) {
         groupId: navigated.groupId,
         tabIds: [navigated.tabId],
       });
-      await saveTaskState(
-        upsertActiveTask(taskState, {
-          windowId: navigated.windowId,
-          groupId,
-          claimedTabId:
-            action === "create-force" ? taskState.activeTask.claimedTabId : navigated.tabId,
-        })
-      );
+      let nextState = upsertActiveTask(taskState, {
+        windowId: navigated.windowId,
+        groupId,
+        claimedTabId:
+          action === "create-force" ? taskState.activeTask.claimedTabId : navigated.tabId,
+      });
+      if (!navigated.reused && navigated.tabId != null) {
+        nextState = appendCreatedTabIds(nextState, navigated.tabId);
+      }
+      await saveTaskState(nextState);
       result = await withTaskSummary({
         id: navigated.tabId,
         url: params.url || "about:blank",

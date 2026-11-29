@@ -60,6 +60,7 @@ export async function ensureRecoverableTaskResources(task, { focus = false } = {
   );
   let claimedTabId = reconciled.claimedTabId;
   let placeholder = {};
+  let nextCreatedTabIds = Array.isArray(reconciled.createdTabIds) ? [...reconciled.createdTabIds] : [];
   if (claimedTabId == null) {
     const created = await api.tabs.create({
       windowId,
@@ -68,6 +69,7 @@ export async function ensureRecoverableTaskResources(task, { focus = false } = {
     });
     claimedTabId = created.id;
     placeholder = { placeholderTabId: created.id };
+    if (!nextCreatedTabIds.includes(created.id)) nextCreatedTabIds.push(created.id);
   }
 
   const nextGroupId = await ensureTaskGroup(
@@ -84,6 +86,7 @@ export async function ensureRecoverableTaskResources(task, { focus = false } = {
   return {
     ...reconciled,
     ...placeholder,
+    createdTabIds: nextCreatedTabIds,
     windowId,
     groupId: nextGroupId,
     claimedTabId,
@@ -91,18 +94,152 @@ export async function ensureRecoverableTaskResources(task, { focus = false } = {
 }
 
 // Closes the blank tab a task opened for itself, unless it has been navigated or is being kept.
+// When preserveLastTabInWindow is true, keeps the sole remaining blank tab so a reusable dedicated window stays alive.
 // Best effort: a leftover blank tab must never fail the command that triggered the cleanup.
-export async function closeTaskPlaceholder(task, { keepTabId = null } = {}, api = chrome) {
+export async function closeTaskPlaceholder(
+  task,
+  { keepTabId = null, preserveLastTabInWindow = false } = {},
+  api = chrome
+) {
   const tabId = task?.placeholderTabId;
   if (tabId == null || Number(tabId) === Number(keepTabId)) return false;
   try {
     const tab = await api.tabs.get(tabId);
     if (tab.url !== "about:blank" || tab.pendingUrl) return false;
+    if (preserveLastTabInWindow && tab.windowId != null) {
+      const allTabs = await api.tabs.query({});
+      const siblings = allTabs.filter((t) => Number(t.windowId) === Number(tab.windowId));
+      if (siblings.length <= 1) return false;
+    }
     await api.tabs.remove(tabId);
     return true;
   } catch {
     return false;
   }
+}
+
+export async function findOrCreateDedicatedTaskTab({ windowId, focus = false } = {}, api = chrome) {
+  const allTabs = await api.tabs.query({});
+  const winTabs = allTabs.filter((t) => Number(t.windowId) === Number(windowId));
+  const blankTab = winTabs.find((t) => t.url === "about:blank" && !t.pendingUrl && t.id != null);
+  if (blankTab) {
+    if (focus) {
+      await api.tabs.update(blankTab.id, { active: true });
+      await api.windows.update(windowId, { focused: true });
+    }
+    return { tabId: blankTab.id, placeholderTabId: blankTab.id, reusedBlank: true };
+  }
+  const created = await api.tabs.create({
+    windowId,
+    url: "about:blank",
+    active: Boolean(focus),
+  });
+  return { tabId: created.id, placeholderTabId: created.id, reusedBlank: false };
+}
+
+export async function ungroupTaskGroup(groupId, api = chrome) {
+  if (groupId == null) return false;
+  try {
+    const allTabs = await api.tabs.query({});
+    const tabIds = allTabs
+      .filter((tab) => Number(tab.groupId) === Number(groupId))
+      .map((tab) => tab.id)
+      .filter((id) => id != null);
+    if (!tabIds.length) return false;
+    await api.tabs.ungroup(tabIds);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function cleanupTaskTabsOnEnd(
+  { task, closeTabs = true, closeWindow = false } = {},
+  api = chrome
+) {
+  if (!task) return { closedTabs: [], closedWindow: false, keptBlankTabId: null };
+
+  if (closeWindow && !task.sameWindow && task.windowId != null) {
+    try {
+      const windows = await api.windows.getAll({});
+      const hasOtherWindow = windows.some((w) => Number(w.id) !== Number(task.windowId));
+      if (hasOtherWindow) {
+        await api.windows.remove(task.windowId);
+        return { closedTabs: [], closedWindow: true, keptBlankTabId: null };
+      }
+    } catch {}
+  }
+
+  if (!closeTabs) {
+    const closedPlaceholder = await closeTaskPlaceholder(
+      task,
+      { preserveLastTabInWindow: !task.sameWindow },
+      api
+    );
+    return {
+      closedTabs: closedPlaceholder && task.placeholderTabId != null ? [Number(task.placeholderTabId)] : [],
+      closedWindow: false,
+      keptBlankTabId: null,
+    };
+  }
+
+  const createdSet = new Set(
+    [...(Array.isArray(task.createdTabIds) ? task.createdTabIds : []), task.placeholderTabId]
+      .map(Number)
+      .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  if (!createdSet.size) return { closedTabs: [], closedWindow: false, keptBlankTabId: null };
+
+  let allTabs = [];
+  try {
+    allTabs = await api.tabs.query({});
+  } catch {
+    return { closedTabs: [], closedWindow: false, keptBlankTabId: null };
+  }
+
+  const targetsToRemove = allTabs.filter((tab) => createdSet.has(Number(tab.id)));
+  if (!targetsToRemove.length) return { closedTabs: [], closedWindow: false, keptBlankTabId: null };
+
+  let keptBlankTabId = null;
+  let tabsToActuallyRemove = targetsToRemove;
+
+  if (!task.sameWindow && task.windowId != null) {
+    const winTabs = allTabs.filter((tab) => Number(tab.windowId) === Number(task.windowId));
+    const survivingTabs = winTabs.filter((tab) => !createdSet.has(Number(tab.id)));
+    if (winTabs.length > 0 && survivingTabs.length === 0) {
+      if (
+        targetsToRemove.length === 1 &&
+        targetsToRemove[0].url === "about:blank" &&
+        !targetsToRemove[0].pendingUrl
+      ) {
+        keptBlankTabId = targetsToRemove[0].id;
+        tabsToActuallyRemove = [];
+      } else {
+        try {
+          const blank = await api.tabs.create({
+            windowId: task.windowId,
+            url: "about:blank",
+            active: false,
+          });
+          keptBlankTabId = blank?.id ?? null;
+        } catch {
+          // If creating a replacement blank tab fails, keep the last created tab rather than closing the window
+          keptBlankTabId = targetsToRemove[targetsToRemove.length - 1].id;
+          tabsToActuallyRemove = targetsToRemove.slice(0, -1);
+        }
+      }
+    }
+  }
+
+  const closedTabs = [];
+  for (const tab of tabsToActuallyRemove) {
+    try {
+      await api.tabs.remove(tab.id);
+      closedTabs.push(Number(tab.id));
+    } catch {}
+  }
+
+  return { closedTabs, closedWindow: false, keptBlankTabId };
 }
 
 export async function navigateTaskTab(
@@ -171,7 +308,7 @@ export async function ensureTaskGroup({
   if (groupId != null) {
     try {
       await api.tabGroups.update(groupId, {
-        title: title || "Agent Task",
+        title: title || "AI 任务",
         color: pickTaskColor(color),
         collapsed: false,
       });
@@ -186,7 +323,7 @@ export async function ensureTaskGroup({
     tabIds,
   });
   await api.tabGroups.update(nextGroupId, {
-    title: title || "Agent Task",
+    title: title || "AI 任务",
     color: pickTaskColor(color),
     collapsed: false,
   });
