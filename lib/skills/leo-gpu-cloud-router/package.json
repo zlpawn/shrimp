@@ -1,0 +1,12 @@
+{
+  "name": "leo-gpu-cloud-router",
+  "version": "0.1.0",
+  "description": "多云 GPU 算力路由中枢：实例启停、模型部署、OpenAI 兼容调用，可插拔 provider 架构",
+  "type": "module",
+  "bin": {
+    "leo-gpu-cloud": "./scripts/router.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

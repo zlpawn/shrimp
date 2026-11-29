@@ -1,0 +1,105 @@
+/**
+ * 新 provider 模板 —— 复制到 scripts/providers/<id>/index.mjs 后按需改。
+ *
+ * 这个文件**不会被注册**（registry 只 register 真实 provider），
+ * 保留它是为了让"新增平台"有可照抄的骨架，而不是从零猜接口。
+ *
+ * 步骤：
+ *   1. cp -r scripts/providers/radeon/ scripts/providers/<id>/  （或照抄本文件）
+ *   2. 先写 capabilities.mjs —— 平台事实（计费/并发/持久化/部署方式）
+ *   3. 再写实现 —— 做不到的抛 CapabilityError，不要静默返回空
+ *   4. registry.mjs 里 register(<id>)
+ *   5. tests/ 里加 validateProvider(<id>) 断言
+ *   6. references/routing-matrix.md 更新能力对照表
+ */
+
+import { CapabilityError } from "../../core/provider.mjs";
+import * as endpoint from "../../core/endpoint.mjs";
+import { providerPath } from "../../core/paths.mjs";
+
+const PROVIDER_ID = "template";
+
+const capabilities = {
+  billing: "per-second", // hourly | per-second | monthly
+  creditsPerGpuHour: null,
+  singleInstancePerAccount: false,
+  persistentWorkspace: true,
+  deployReviewedModels: false,
+  deployArbitraryWeights: false,
+  sshExec: true,
+  fileCopy: true,
+  requiresBrowserSession: false,
+  // 新增字段必须在 core/provider.mjs 的 CAPABILITY_KEYS 里同步登记
+};
+
+function notImplemented(name) {
+  return () => {
+    throw new CapabilityError(`provider ${PROVIDER_ID} 未实现 ${name}()`, {
+      provider: PROVIDER_ID,
+      capability: name,
+    });
+  };
+}
+
+export const provider = {
+  id: PROVIDER_ID,
+  label: "Template Provider",
+  docs: "https://example.com",
+  capabilities,
+  limits: {},
+  images: [],
+  failureModes: [],
+
+  // —— 自检与安装 ——
+  async detect() {
+    return { ok: false, runner: "missing", items: [{ name: "执行层", ok: false, detail: "未实现" }] };
+  },
+  async installCli() {
+    throw new CapabilityError("该 provider 尚无官方 CLI", { provider: PROVIDER_ID });
+  },
+  async uninstallCli() {
+    throw new CapabilityError("无可卸载的 CLI", { provider: PROVIDER_ID });
+  },
+
+  // —— 账号 ——
+  async login() {
+    throw new CapabilityError("未实现 login", { provider: PROVIDER_ID });
+  },
+  async status() {
+    throw new CapabilityError("未实现 status", { provider: PROVIDER_ID });
+  },
+  async catalog() {
+    throw new CapabilityError("未实现 catalog", { provider: PROVIDER_ID });
+  },
+
+  // —— 生命周期 ——
+  up: notImplemented("up"),
+  down: notImplemented("down"),
+  async finish() {
+    throw new CapabilityError("未实现 finish（应委托 core/lifecycle）", { provider: PROVIDER_ID });
+  },
+  ssh: notImplemented("ssh"),
+  exec: notImplemented("exec"),
+  cp: notImplemented("cp"),
+
+  // —— 部署 ——
+  serveList: notImplemented("serveList"),
+  serve: notImplemented("serve"),
+  deploy: notImplemented("deploy"),
+  wait: notImplemented("wait"),
+  credentials: notImplemented("credentials"),
+  probe: notImplemented("probe"),
+
+  // —— 调用（多数平台 OpenAI 兼容，可复用 core/endpoint）——
+  async chat({ messages, temperature = null, maxTokens = null, baseUrl = null, apiKey = null, model = null }) {
+    const ep = endpoint.resolveEndpoint({ baseUrl, apiKey, model, file: providerPath(PROVIDER_ID, "endpoints.json") });
+    const response = await endpoint.chat(ep.baseUrl, ep.apiKey, ep.model, messages, { temperature, maxTokens });
+    return { text: (response.choices || []).map((c) => c?.message?.content || "").join(""), endpoint: ep.baseUrl };
+  },
+  async models({ baseUrl = null, apiKey = null, model = null }) {
+    const ep = endpoint.resolveEndpoint({ baseUrl, apiKey, model, file: providerPath(PROVIDER_ID, "endpoints.json") });
+    return { models: await endpoint.listModels(ep.baseUrl, ep.apiKey) };
+  },
+};
+
+export default provider;
