@@ -51,7 +51,8 @@ UserService.java:48
 - 存在合理例外时，接受更直接或更符合项目局部风格的实现。
 - 历史类修改检查：新增方法或逻辑默认追加在类定义最下方，避免在历史方法之间穿插插空导致提交差异和代码结构混乱。
 - 库表设计检查：涉及 DDL 时，检查所有字段（TEXT/BLOB 除外）是否显式定义 NOT NULL 与默认值 DEFAULT；严禁定义 UNIQUE 唯一索引，数据唯一性必须通过应用层分布式锁或幂等机制保证。
-- Apollo 配置检查：检查所有 `@Value` 是否均提供默认兜底值（`${key:default}`）；复杂结构是否优先采用 `@ApolloJsonValue` 且包含合法默认值（如 `{}` 或 `[]`），严禁无默认值的裸注入。
+- Apollo 配置检查：检查所有 `@Value` 是否均在占位符冒号 `:` 后面显式提供默认兜底值（`${key:default}`）；复杂结构是否优先采用 `@ApolloJsonValue` 且同样在 `:` 后面包含合法默认值（如 `{}` 或 `[]`），严禁无冒号默认值的裸注入或只在 Java 业务层靠 if 兜底。
+- 强类型契约与实体接收检查：检查接口入参（如 Controller `@RequestBody`）、返回值、RPC/Feign 契约或方法传参是否滥用了 `Map`、`JSONObject`（或 `JsonNode` 等）弱类型黑盒对象；如有，必须建议改为显式创建具备具体字段、类型和注释的专有实体类（DTO/Param/VO），杜绝属性盲盒。
 - Spring Bean 注入检查：检查所有 Spring 托管 Bean 是否均仅通过字段 `@Autowired` 或 `@Resource` 注入；严禁使用构造方法注入或通过 Lombok `@RequiredArgsConstructor` / `@AllArgsConstructor` 隐式构造注入。
 - 关键路径日志检查：检查核心业务入口（对外接口/RPC、MQ 消费、定时任务入口）和关键业务状态流转节点是否均已记录 `INFO` 日志，并包含稳定业务标识、关键状态变更上下文且已对敏感信息脱敏。
 - 提交信息检查：Commit message 是否参考并遵循项目的历史提交格式规范；存在不明确或争议之处是否已向用户提问确认。

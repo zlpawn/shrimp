@@ -20,8 +20,9 @@
 - 让核心业务逻辑能够脱离不稳定的外部依赖独立测试。
 - 库表设计时所有字段必须为 `NOT NULL` 并显式声明 `DEFAULT` 默认值（`TEXT` / `BLOB` 等大文本类型除外）。
 - 库表设计不得建立唯一索引（Unique Index）；数据唯一性与并发防重必须在应用层通过分布式锁结合业务校验来保证。
-- 使用 `@Value` 注入配置时必须提供默认兜底值（如 `@Value("${biz.timeout:3000}")`），禁止无默认值的裸注入。
-- 复杂对象或集合等 JSON 配置优先使用 `@ApolloJsonValue` 自动映射，且必须提供合法默认值（如 `@ApolloJsonValue("${biz.rules:{}}")`、`@ApolloJsonValue("${biz.whitelist:[]}")`）。
+- 使用 `@Value` 注入配置时，默认兜底值必须统一显式写在占位符 `:` 冒号后面（如 `@Value("${biz.timeout:3000}")`、`@Value("${feature.enabled:false}")`），禁止无默认值的裸注入，不得只靠代码中的 if-else 兜底。
+- 复杂对象或集合等 JSON 配置优先使用 `@ApolloJsonValue` 自动映射，且必须在占位符 `:` 冒号后提供合法默认值（如 `@ApolloJsonValue("${biz.rules:{}}")`、`@ApolloJsonValue("${biz.whitelist:[]}")`）。
+- 严禁在接口入参、返回值、方法间调用或业务上下文中滥用 `Map`、`JSONObject` 等弱类型黑盒容器接收和传递业务属性；必须显式创建定义良好的实体类（DTO/Param/VO/BO），清晰声明每个属性的类型、名称与含义。
 - Spring 托管 Bean 严禁使用构造方法注入（含 Lombok `@RequiredArgsConstructor` / `@AllArgsConstructor` 隐式构造注入），统一仅限通过字段 `@Autowired` 或 `@Resource` 注入。
 - 核心业务入口（对外接口/RPC、MQ 消费、定时任务入口）及关键业务状态流转节点必须记录 `INFO` 日志，包含可检索的稳定业务标识（如单据 ID / 订单号）与关键上下文。
 
@@ -132,8 +133,17 @@
 
 ### Apollo 配置注入与管理
 
-- **基础配置必须提供默认值**：使用 `@Value` 注入配置时，必须提供默认兜底值（例如 `@Value("${biz.timeout:3000}")`、`@Value("${feature.enabled:false}")`），禁止无默认值的裸注入，防止因配置缺失、命名空间未发布或网络异常导致 Spring 容器启动失败（`BeanCreationException: Could not resolve placeholder`）或运行时异常。
-- **复杂 JSON 配置优先使用 `@ApolloJsonValue`**：对于 List、Map 或自定义复杂配置对象，优先使用 `@ApolloJsonValue` 直接反序列化，避免使用 `@Value` 注入字符串后再手动解析产生重复代码与反序列化隐患。使用 `@ApolloJsonValue` 时同样必须提供合法的默认兜底 JSON 串（例如 `@ApolloJsonValue("${biz.rules:{}}")`、`@ApolloJsonValue("${biz.whitelist:[]}")`）。
+- **基础配置必须在占位符 `:` 后面显式提供默认值**：使用 `@Value` 注入配置时，默认兜底值统一显式写在占位符冒号 `:` 后面（例如 `@Value("${biz.timeout:3000}")`、`@Value("${feature.enabled:false}")`），禁止无冒号默认值的裸注入。使配置项具备自解释性，防止因配置缺失、命名空间未发布或网络异常导致 Spring 容器启动失败（`BeanCreationException: Could not resolve placeholder`）或运行时异常，不得只在业务方法中靠 `if (val == null)` 兜底。
+- **复杂 JSON 配置优先使用 `@ApolloJsonValue` 并在 `:` 后设默认值**：对于 List、Map 或自定义复杂配置对象，优先使用 `@ApolloJsonValue` 直接反序列化，避免使用 `@Value` 注入字符串后再手动解析产生重复代码与反序列化隐患。使用 `@ApolloJsonValue` 时同样必须在 `:` 冒号后提供合法的默认兜底 JSON 串（例如 `@ApolloJsonValue("${biz.rules:{}}")`、`@ApolloJsonValue("${biz.whitelist:[]}")`）。
+
+### 数据对象与强类型契约（禁止滥用 Map / JSONObject）
+
+- **禁止使用 Map / JSONObject 接收与传递业务属性**：在 Controller 入参（`@RequestBody`、`@RequestParam`、`@ModelAttribute`）、RPC/Feign 接口入参和出参、Service 层间方法传参、内部数据流转以及事件/MQ 消费中，严禁滥用 `Map<String, Object>`、`JSONObject`（fastjson）或 `JsonNode`（Jackson）等弱类型黑盒容器接收业务属性。
+- **必须创建显式实体类（DTO/Param/VO）**：必须为数据传输和属性接收创建语义清晰的专有实体类（如 `OrderCreateParam`、`UserQueryDTO`、`PaymentNotifyRequest`）。
+  - **契约公开透明**：实体类中显式声明每个字段的变量名、强类型（如 `Long`、`String`、`BigDecimal`、`LocalDateTime`）与业务注释，让调用方和后续维护者一目了然知道有哪些可用属性，彻底消除“猜属性盲盒”的困境。
+  - **编译期静态校验与防错**：规避拼写错误、类型转换异常（`ClassCastException`）、隐蔽 NPE 以及运行时排查全靠打断点查 Map 键值对的低效调试模式。
+  - **参数校验天然支持**：能够无缝利用 JSR-303/380 注解（如 `@NotBlank`、`@NotNull`、`@Min` 等）进行入参白盒校验与自解释报错。
+  - **允许的极少数例外**：仅底层通用框架组件、动态表单元数据引擎或对任意外部动态扩展键值对做纯透传存储时才允许收敛在实体的特定扩展字段中（如 `private Map<String, String> extraAttrs;`），但核心业务属性必须保持为强类型字段。
 
 ### Spring Bean 依赖注入
 
