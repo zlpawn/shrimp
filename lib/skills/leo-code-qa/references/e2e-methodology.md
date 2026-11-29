@@ -10,6 +10,8 @@
 
 ### 1. 测前划范围，测中蒙眼睛（Strict Black-Box Boundary）
 - **测前锁定范围**：运行 `node scripts/scope_diff.mjs`，根据 `git diff` 自动解析本次提交改动涉及的页面路由、控制器、API 接口和级联数据流，制定测试用例清单。
+- **环境就绪与合流（按需）**：若需在远端测试环境或大禹泳道联调，引导调度 `leo-live-inspector` 的部署脚本（后端 `scripts/ci_deploy.js`，前端 `scripts/feci_deploy.js`）完成当前分支或合入 QA 分支后的自动化流水线构建与泳道部署（遵循两阶段确认）。
+- **测试数据预置（按需）**：若测试用例依赖特定前置业务数据或状态，引导调度 `leo-live-inspector` 的 `scripts/test_mysql_query.js <app> "INSERT/UPDATE ..."` 在测试库快速完成数据就绪，严禁推诿给用户手动造数。
 - **测中强制蒙眼**：一旦进入浏览器测试执行阶段，**严禁调用任何工具读取被测应用的业务源码**！必须站在真实用户的纯黑盒视角感知系统。**严禁以“源码里写了逻辑”为由自我脑补功能合理性**。
 
 ### 2. 三端交叉核验（Triple-Check Verification）
@@ -27,7 +29,8 @@
 - **强校验流程**：凡是涉及**新建（Create）、编辑（Update）、删除（Delete）或工作流流转（Status Transition）**的操作：
   1. 页面提示成功后，**必须强制执行 `cli reload --bypass-cache` 刷新页面**；
   2. 刷新后再次调用 `cli state` 核验列表中是否依然存在刚提交的数据；
-  3. 刷新后数据消失者，一律判定为【数据未持久化漏洞（Fake Persistence）】。
+  3. 刷新后数据消失者，一律判定为【数据未持久化漏洞（Fake Persistence）】；
+  4. **物理数据库双重强验**：若具备测试数据库连接条件，必须调用 `leo-live-inspector` 的 `test_mysql_query.js <app> "SELECT ..."` 直连测试 MySQL 查表，核验底层真实字段与数据行是否真实落库，杜绝事务未提交。
 
 ### 4. 高信噪比与两遍复现定律（Two-Pass Repro）
 - **两遍复现定律**：偶发异常不能直接判 Bug；**必须原样重跑第二遍**。只有能稳定复现的缺陷才计入报告，剔除网络偶然抖动和脏数据干扰。
