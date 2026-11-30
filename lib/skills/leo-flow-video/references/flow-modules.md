@@ -266,9 +266,59 @@ node scripts/cli.mjs --character "银渐层公猫" \
 
 ### 8.4 已知遗留
 
-`--character` 目前的验证环节（`verifyInCharacterList`）只做"侧栏文本里能否找到该名字"，
-在页面尚未渲染完时可能给出 `listedInProject: false` 的假阴性。角色本身已成功落库
-（侧栏可见），这个断言仅用于提示，不影响结果。
+（已解决，见 8.5）
+
+---
+
+## 九、✅ 角色库管理（列举 / 改名 / 删除）2026-11-30 验证通过
+
+```bash
+node scripts/cli.mjs --character-list                    # 列出所有角色
+node scripts/cli.mjs --character-rename "旧名" --to "新名"  # 重命名
+node scripts/cli.mjs --character-delete "名称" --all       # 删除（含所有同名残留）
+node scripts/cli.mjs --characters "甲:素材词,乙:素材词"      # 批量创建
+```
+
+全部 0 点数。
+
+### 9.1 五个必须照做的新约束
+
+这一轮踩的坑比第八节更隐蔽，因为**每一步都"看起来成功"**：
+
+| # | 约束 | 错误做法 | 现象 |
+| :-- | :--- | :--- | :--- |
+| 1 | 「移至回收站」必须**原生 `el.click()`** | `click --cdp` | URL 不变、无确认框、无报错，角色纹丝不动 |
+| 2 | 改名必须先点「修改名称」进编辑态 | 直接写 input.value | DOM 上看着改了，点完成也发了 RPC（`mrlkwd` 返 200），但服务端收到的是旧名字 |
+| 3 | **创建页的「完成」不提交名称字段** | 在创建页填名称后直接点完成 | 角色建出来恒为「未命名的角色」 |
+| 4 | 角色流程不能调 `prepareProject` | 复用视频流程的 `prepareProject` | 它会把 URL 归一化到项目根页，角色名称输入框随之消失 |
+| 5 | 输入框要用 `execCommand('insertText')` | 原生 setter 或 `fill --sel` | setter 只改 DOM 值，Angular form state 不更新 |
+
+### 9.2 可靠的角色创建流程（两段式）
+
+约束 3 决定了创建必须分两段，代码里已封装为：
+
+```text
+第一段：/character → 从项目中添加 → 选图 → 填资料 → 点完成
+        ↓ 此时角色已落库，但名字是「未命名的角色」
+第二段：进 /character/<uuid> → 点「修改名称」 → 写新名 → 点完成
+        ↓ 名字才真正生效
+```
+
+`saveCharacter()` 返回后拿到的 `characterId` 可能来自两个位置 —— 跳转到编辑页时从
+URL 取，跳回项目根页时从「未命名的角色」卡片点进去再取。取到后再调
+`renameCharacterById()` 完成第二段。
+
+### 9.3 无 ID 时的死循环保护
+
+按名称批量删除时，如果删除不生效，下一轮会再次命中同一个角色而无限循环。
+`deleteCharacter` 里加了保护：**连续两轮拿到相同 characterId 就立即抛错**。
+这个保护是必需的 —— 第一版没加，实测原地重复了 26 次。
+
+### 9.4 侧栏视图切换
+
+角色卡片在项目根页的媒体网格里。`attachProject()` 不做导航，所以
+`listCharacters()` / `deleteCharacter()` 内部会自己 `goto` 项目根页再读卡片，
+并等待列表**连续两次读数一致**才算稳定（删除后列表会异步重排，固定 sleep 会读到旧状态）。
 
 ---
 

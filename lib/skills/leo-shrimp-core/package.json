@@ -1,0 +1,17 @@
+{
+  "name": "leo-shrimp-core",
+  "version": "0.1.0",
+  "description": "Standalone lightweight AI gateway (Anthropic / OpenAI protocol router) with an agent-native CLI.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "leo-shrimp": "./scripts/cli.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  }
+}

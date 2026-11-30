@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-23T03:06:00.000Z",
+  "updatedAt": "2026-11-29T14:31:47.811Z",
   "skills": [
     {
       "id": "leo-fooocus-imagine",
@@ -857,6 +857,29 @@
         "standalone",
         "问答",
         "对话"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-shrimp-core",
+      "name": "leo-shrimp-core",
+      "title": "Leo Shrimp Core 网关",
+      "summary": "零依赖的独立轻量 AI 网关与其 CLI：Anthropic Messages / OpenAI Chat 协议路由、端点与密钥管理、模型映射解析、进程启停与日志。配置兼容 gateway.config.json，可脱离原网关单独运行。",
+      "category": "development",
+      "categoryLabel": "开发工程",
+      "icon": "🦐",
+      "featured": false,
+      "tags": [
+        "gateway",
+        "proxy",
+        "anthropic",
+        "openai",
+        "claude-code",
+        "ai",
+        "模型路由",
+        "网关"
       ],
       "requiresDaemon": false,
       "promoted": true,

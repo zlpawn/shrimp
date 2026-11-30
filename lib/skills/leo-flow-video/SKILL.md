@@ -112,6 +112,21 @@ node <skillDir>/scripts/cli.mjs --character "银渐层公猫" \
 > 角色定妆图以「图片」模式生成，**不消耗点数**；导入角色库同样 0 点数。
 > 跨镜头保持同一只猫的形象时走这条路，而不是重复跑文生视频。
 
+### 7. 角色库管理（全部 0 点数）
+```bash
+# 列出项目内所有角色
+node <skillDir>/scripts/cli.mjs --character-list
+
+# 重命名
+node <skillDir>/scripts/cli.mjs --character-rename "旧名称" --to "新名称"
+
+# 删除（--all 清掉所有同名残留）
+node <skillDir>/scripts/cli.mjs --character-delete "未命名的角色" --all
+
+# 批量创建，用 "名称:素材关键词" 给每个角色指定不同素材
+node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in boxing ring,奶牛猫:Cat wearing Chinese martial arts"
+```
+
 ---
 
 ## 参数说明
@@ -127,6 +142,12 @@ node <skillDir>/scripts/cli.mjs --character "银渐层公猫" \
 | `--character` | - | 角色导入：把已生成的定妆图挂到角色上并命名落库（**0 点**） | - |
 | `--personality` | - | 配合 `--character`：角色行为举止/人设描述 | - |
 | `--media` | - | 配合 `--character`：素材标题关键词（缺省取 `--prompt` 前 20 字） | - |
+| `--characters` | - | 批量创建角色，`"名称:素材关键词,名称:素材关键词"` | - |
+| `--character-list` | - | 列出项目内所有角色 | - |
+| `--character-rename` | - | 重命名角色，需配合 `--to <新名>` | - |
+| `--to` | - | 配合 `--character-rename`：新名称 | - |
+| `--character-delete` | - | 删除指定角色（移至回收站） | - |
+| `--all` | - | 配合 `--character-delete`：删除所有同名残留 | - |
 | `--project`, `--url` | `-u` | 指定 Flow 项目 URL 或 ID（缺省自动接入当前打开的项目） | - |
 | `--out` | `-o` | 资产归档根目录（支持环境变量 `LEO_FLOW_VIDEO_OUT` 覆盖） | `~/素材/google-flow` |
 | `--timeout` | `-t` | 最大等待云端渲染时间（秒） | `360` |

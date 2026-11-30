@@ -35,13 +35,13 @@
           "base_url": "https://api.runcrate.ai/v1",
           "auth": "bearer",
           "models": [
-            "zai-org/GLM-5.3-Flash"
+            "zai-org/GLM-5.3"
           ],
           "model_mapping": {
-            "GLM-5.3-Flash-runcate": "zai-org/GLM-5.3-Flash"
+            "GLM-5.3-runcate": "zai-org/GLM-5.3"
           },
           "model_capabilities": {
-            "zai-org/GLM-5.3-Flash": {
+            "zai-org/GLM-5.3": {
               "image": false
             }
           }

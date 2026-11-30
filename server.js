@@ -8984,19 +8984,21 @@ async function streamOpenAIResponseAsAnthropicMessages(upstream, clientRes, requ
     return tool;
   };
 
+  // Buffer tool arguments and emit one normalized fragment at block close.
+  // Anthropic clients abort the turn if the concatenated JSON does not parse,
+  // and upstream fragments cannot be retracted once streamed.
   const appendToolArguments = (tool, delta) => {
-    if (!delta) return;
-    tool.arguments += delta;
-    writeAnthropicSse(clientRes, "content_block_delta", {
-      type: "content_block_delta",
-      index: tool.index,
-      delta: { type: "input_json_delta", partial_json: delta },
-    });
+    if (delta) tool.arguments += delta;
   };
 
   const closeToolBlock = (tool) => {
     if (tool.closed) return;
     tool.closed = true;
+    writeAnthropicSse(clientRes, "content_block_delta", {
+      type: "content_block_delta",
+      index: tool.index,
+      delta: { type: "input_json_delta", partial_json: normalizeToolArgumentsJson(tool) },
+    });
     writeAnthropicSse(clientRes, "content_block_stop", {
       type: "content_block_stop",
       index: tool.index,
@@ -10230,7 +10232,7 @@ function openAIMessageToAnthropic(message) {
         type: "tool_use",
         id: toolCall.id || randomUUID(),
         name: toolCall.function?.name || "tool",
-        input: parseJsonMaybe(toolCall.function?.arguments) || {},
+        input: normalizeToolArguments(toolCall.function?.arguments),
       });
     }
   }
@@ -10253,7 +10255,7 @@ function openAIResponseInputToAnthropic(item) {
   if (item.type === "function_call" || item.type === "custom_tool_call") {
     const input = item.type === "custom_tool_call"
       ? { input: typeof item.input === "string" ? item.input : responseToolOutputToText(item.input) }
-      : parseJsonMaybe(item.arguments) || item.arguments || {};
+      : normalizeToolArguments(item.arguments);
     return {
       role: "assistant",
       content: [{
@@ -10517,7 +10519,7 @@ function openAIChatCompletionToAnthropicMessage(upstreamJson, requestedModel) {
         type: "tool_use",
         id: toolCall.id || randomUUID(),
         name: toolCall.function?.name || "tool",
-        input: parseJsonMaybe(toolCall.function?.arguments) || {},
+        input: normalizeToolArguments(toolCall.function?.arguments),
       });
     }
   }
@@ -10569,17 +10571,21 @@ function openAIChatFinishReasonToAnthropic(finishReason, content = []) {
 }
 
 // OpenAI tool call arguments are a JSON string, but upstreams such as GLM may
-// stream an empty string, a bare value, or truncated JSON. Anthropic clients
-// abort the whole turn when input_json_delta is not valid JSON, so always hand
-// back a parseable object string.
-function normalizeToolArguments(tool) {
-  const raw = String(tool?.arguments ?? "").trim();
-  if (!raw) return "{}";
-  const parsed = parseJsonMaybe(raw);
-  if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return raw;
-  if (parsed !== null && Array.isArray(parsed)) return JSON.stringify({ value: parsed });
-  if (parsed !== null) return JSON.stringify({ value: parsed });
-  return JSON.stringify({ raw });
+// send an empty string, a bare value, or truncated JSON. Anthropic rejects a
+// tool_use.input that is not an object, so normalize to a parseable object.
+function normalizeToolArguments(raw) {
+  const text = String(raw?.arguments ?? raw ?? "").trim();
+  if (!text) return {};
+  const parsed = parseJsonMaybe(text);
+  if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+  if (parsed !== null) return { value: parsed };
+  return { raw: text };
+}
+
+// Same normalization, serialized for input_json_delta: Anthropic clients abort
+// the whole turn when the concatenated fragments do not parse as JSON.
+function normalizeToolArgumentsJson(raw) {
+  return JSON.stringify(normalizeToolArguments(raw));
 }
 
 function openAIChatCompletionToResponse(upstreamJson, requestedModel) {
@@ -12322,7 +12328,7 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
       writeAnthropicSse(clientRes, "content_block_delta", {
         type: "content_block_delta",
         index: block.index,
-        delta: { type: "input_json_delta", partial_json: normalizeToolArguments(tool) },
+        delta: { type: "input_json_delta", partial_json: normalizeToolArgumentsJson(tool) },
       });
       closeActiveBlock();
     }
