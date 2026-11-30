@@ -189,7 +189,7 @@ node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in bo
 | 视频 | `/project/<id>` | 文生视频，单次 15 秒 | ✅ 已支持 |
 | 图片 | `/project/<id>`（模式切「图片」） | 定妆图，Nano Banana 2.1，**免费** | ✅ 已支持 `--mode image` |
 | 角色 | `/project/<id>/character` | 复用定妆图并落库，供跨镜头复用 | ✅ 已支持 `--character`（导入，0 点数） |
-| 场景 | `/project/<id>/scene/new` | **8 秒片段**时间线编辑器，多片段拼长片 | ⏳ 未封装 |
+| 场景 | 顶部 `+` → 「新建场景」 | 多片段时间线编辑器，串联成更长成片 | ✅ 已支持（新建/多片段追加/角色挂载/导出/持久化保存） |
 
 三个要点：
 
