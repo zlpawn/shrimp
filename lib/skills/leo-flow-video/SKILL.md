@@ -180,23 +180,22 @@ node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in bo
 
 ## Flow 引擎的三大内容模块（角色 / 场景 / 视频）
 
-`flow.google.com` 同一项目下有三个内容模块，**本 skill 的 CLI 目前只驱动"视频"模块**
-（`/project/<id>`，单条提示词 → 15 秒成片）。另外两个模块已完成实测探测，
-详见 [`references/flow-modules.md`](references/flow-modules.md)：
+`flow.google.com` 同一项目下有三个内容模块，现已全部打通自动化驱动，详见 [`references/flow-modules.md`](references/flow-modules.md)：
 
 | 模块 | 路由 | 用途 | CLI 支持 |
 | :--- | :--- | :--- | :--- |
 | 视频 | `/project/<id>` | 文生视频，单次 15 秒 | ✅ 已支持 |
 | 图片 | `/project/<id>`（模式切「图片」） | 定妆图，Nano Banana 2.1，**免费** | ✅ 已支持 `--mode image` |
-| 角色 | `/project/<id>/character` | 复用定妆图并落库，供跨镜头复用 | ✅ 已支持 `--character`（导入，0 点数） |
-| 场景 | 顶部 `+` → 「新建场景」 | 多片段时间线编辑器，串联成更长成片 | ✅ 已支持（新建/多片段追加/角色挂载/导出/持久化保存） |
+| 角色 | `/project/<id>/character` | 复用定妆图并落库，供跨镜头复用 | ✅ 已支持 `--character` / `--characters`（0 点数） |
+| 场景 | 顶部 `+` → 「新建场景」 | 多片段时间线编辑器，串联成更长成片 | ✅ 已支持（`--scene-create` / `--scene-clips` / `--scene-generate` / `--scene-characters` / `--scene-export`） |
 
-三个要点：
+四个要点：
 
 1. **点击侧栏"场景"不改变 URL**，只是同路由内切换视图；不能用 `location.href` 判断当前模块。
 2. **角色模块产出的是图片（Nano Banana 2.1），不是视频**；官方文案明确它用于"制作风格一致的视频"。
 3. 需要**跨镜头角色一致性**（如两只固定的猫打完整场戏）时，正确路径是先建角色资产 →
-   再用场景模块逐片段生成，而不是多跑几次文生视频。
+   先用 `--scene-clips` 或 `--mode video` 建立第 1 个片段 → 再用 `--scene-generate --scene-characters "银渐层公猫,奶牛猫" --prompt "..."` 走「延续镜头」逐片段生成。
+4. **0 片段空场景下提示框为只读**：新建空场景时必须先有至少 1 个起始片段，才能解锁场景内提示词编辑与角色挂载生成。
 
 ---
 
