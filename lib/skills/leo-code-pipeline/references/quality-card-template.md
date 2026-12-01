@@ -11,6 +11,7 @@ The pipeline dynamically renders the final Quality Report Card based on which st
 
 | 阶段 | 负责中枢 / Skill | 状态 | 核心产出 / 判定结论 |
 | :--- | :--- | :--- | :--- |
+| **0. 需求澄清评审** | `leo-prd-review` | ✅ 通过 / ⏩ 跳过 | 已核销 P0 歧义、确认改动范围与历史兼容策略（未传 PRD 时跳过） |
 | **1. 编码前规范** | `leo-coding-standards` | ✅ 通过 | 已注入 Java/架构规范（库表非空约束、Apollo 兜底值） |
 | **2. 编码执行** | Host Coding Agent | ✅ 完成 | 严格遵循规范落地，完成 X 处核心逻辑修改 |
 | **3. 编码后质检** | `leo-code-review` | ✅ 通过 | 零高危逻辑 Bug，已通过独立反方证伪，无 TODO 桩代码 |

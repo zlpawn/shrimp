@@ -8,7 +8,8 @@ This registry defines the modular slots supported by `leo-code-pipeline`. Each s
 
 | Slot ID | Role | Timing | Default Provider | Skipping Condition |
 | :--- | :--- | :--- | :--- | :--- |
-| **`pre-code`** | 编码前架构与规范注入 | 动笔编码前 | `leo-coding-standards` | 当用户仅请求事后审查（`review-only`）时跳过动笔前指导；但若审查涉及 Java，其审查清单会自动转入 `post-review` 阶段并网执行 |
+| **`prd-review`** | PRD 需求澄清与存量代码影响面评估（两段式，不写技术方案） | 拿到 PRD 后、动笔前 | `leo-prd-review` | 未提供 PRD 或已澄清完毕直接进入开发/审查时跳过 |
+| **`pre-code`** | 编码前架构与规范注入 | 动笔编码前 | `leo-coding-standards` | 当用户仅请求事后审查（`review-only`）或仅审 PRD（`prd-only`）时跳过动笔前指导；但若审查涉及 Java，其审查清单会自动转入 `post-review` 阶段并网执行 |
 | **`impl`** | 编码落地执行 | 编写/修改代码中 | Host Coding Agent | 当用户仅咨询规范（`guide-only`）、或代码已写完仅做质检时跳过 |
 | **`post-review`** | 编码后缺陷、需求与架构合规反方证伪 | 产生 `git diff` 之后 | `leo-code-review`（联动 `leo-coding-standards`） | 当用户仅咨询事前架构规范（`guide-only`）时跳过 |
 | **`test`** | 自动化测试与黑盒质检 | 交付前 | `leo-code-qa` | 默认可选；当未配置环境或用户指定跳过质检时略过 |
@@ -22,7 +23,12 @@ The pipeline dynamically determines which slots are active based on explicit use
 
 ### Mode 1: Full-Pipeline (`full`)
 - **Use Case**: From scratch to production. User asks to implement a complete feature or rewrite a module.
-- **Active Slots**: `[pre-code]` $\rightarrow$ `[impl]` $\rightarrow$ `[post-review]` $\rightarrow$ `[test]` $\rightarrow$ `[delivery]`.
+- **Active Slots**: `[prd-review]` (optional, when unclarified PRD is provided) $\rightarrow$ `[pre-code]` $\rightarrow$ `[impl]` $\rightarrow$ `[post-review]` $\rightarrow$ `[test]` $\rightarrow$ `[delivery]`.
+
+### Mode 1.5: PRD-Only (`prd-only` / Requirement Clarification & Impact Check)
+- **Use Case**: Product just delivered a PRD (Feishu/Markdown/PDF/text/screenshot). User wants to evaluate code changes, blast radius, legacy compatibility, rationality, cost ROI, and generate PM clarification questions before coding.
+- **Active Slots**: `[prd-review]`.
+- **Optimization**: Strictly read-only. Skips `[pre-code]`, `[impl]`, `[post-review]`, and `[test]`. Only ensures `leo-prd-review` is installed.
 
 ### Mode 2: Review-Only (`review-only` / Fast-Check)
 - **Use Case**: Code is already written by human or other AI. User says: "帮我 review 一下", "准备提交了查查 Bug", "看看改动有没有问题".

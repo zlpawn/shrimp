@@ -1,6 +1,6 @@
 ---
 name: leo-code-pipeline
-description: "Pluggable, modular engineering quality orchestrator for the full development lifecycle. Assembles pre-coding architectural standards (leo-coding-standards), post-coding bug review & requirement falsification (leo-code-review), and future testing slots. Features on-demand stage skipping (full, review-only, guide-only), zero-friction JIT dependency auto-install via npx skills, and dynamic delivery quality cards."
+description: "Pluggable, modular engineering quality orchestrator for the full development lifecycle. Assembles optional PRD clarification & impact review (leo-prd-review), pre-coding architectural standards (leo-coding-standards), post-coding bug review & requirement falsification (leo-code-review), and testing slots. Features on-demand stage skipping (full, prd-only, review-only, guide-only), zero-friction JIT dependency auto-install via npx skills, and dynamic delivery quality cards."
 ---
 
 # Leo Code Pipeline (可插拔代码研发质量编排中枢)
@@ -13,8 +13,9 @@ An extensible, composable development lifecycle orchestrator. Seamlessly connect
 
 1. **Pluggable & Composable (乐高式可插拔)**:
    - Not an all-or-nothing monolith. Users are **NEVER forced to execute every stage**.
-   - Supports 3 core modes: **Full-Pipeline (`full`)**, **Review-Only (`review-only`)**, and **Guide-Only (`guide-only`)** (see [stage-registry.md](references/stage-registry.md)).
+   - Supports 4 core modes: **Full-Pipeline (`full`)**, **PRD-Only (`prd-only`)**, **Review-Only (`review-only`)**, and **Guide-Only (`guide-only`)** (see [stage-registry.md](references/stage-registry.md)).
 2. **Context-Aware Stage Routing (智能上下文自适应)**:
+   - If the user provides a PRD (link/file/text/screenshot) and asks to clarify requirements, evaluate impact/cost, or review before coding $\rightarrow$ automatically enters **PRD-Only** mode (strictly read-only, never edits code).
    - If the workspace has uncommitted changes (`git diff` non-empty) and user asks for review $\rightarrow$ automatically enters **Review-Only** mode without forcing a pre-code loop.
    - If starting fresh and user asks for advice or new feature $\rightarrow$ enters **Full** or **Guide-Only** mode.
 3. **On-Demand JIT Auto-Heal (按需依赖自愈)**:
@@ -30,11 +31,12 @@ An extensible, composable development lifecycle orchestrator. Seamlessly connect
 ```
 leo-code-pipeline (Orchestrator)
 ├── Slot 0: Mode Selection & JIT Dependency Probe (scripts/ensure_dependencies.mjs)
-├── Slot 1: [pre-code]    Pre-Coding Standards Injection (leo-coding-standards)
-├── Slot 2: [impl]        Implementation by Host Agent
-├── Slot 3: [post-review] Post-Coding Review & Falsification (leo-code-review)
-├── Slot 4: [test]        Testing & Verification Gate (leo-code-qa)
-└── Slot 5: [delivery]    Dynamic Delivery Quality Card
+├── Slot 1: [prd-review]  PRD Clarification & Code Impact Review (leo-prd-review, Optional)
+├── Slot 2: [pre-code]    Pre-Coding Standards Injection (leo-coding-standards)
+├── Slot 3: [impl]        Implementation by Host Agent
+├── Slot 4: [post-review] Post-Coding Review & Falsification (leo-code-review)
+├── Slot 5: [test]        Testing & Verification Gate (leo-code-qa)
+└── Slot 6: [delivery]    Dynamic Delivery Quality Card
 ```
 
 ---
@@ -44,15 +46,25 @@ leo-code-pipeline (Orchestrator)
 ### Step 0: Mode Selection & Dependency Auto-Heal (模式判定与依赖就绪)
 1. **Determine Active Slots**:
    - Check user prompt and workspace state:
+     - **PRD-Only**: User supplies a PRD (any source) for requirement clarification, impact/compatibility/cost analysis before coding $\rightarrow$ activate `[prd-review]` (strictly read-only; skips `[impl]`, `[post-review]`, `[test]`).
      - **Review-Only**: Explicit review request or non-empty `git diff` with review intent $\rightarrow$ activate `[post-review]` (with domain hook `leo-coding-standards` if Java changes exist) and `[delivery]`.
      - **Guide-Only**: User asks for architecture, schema rules, or API advice before writing $\rightarrow$ activate `[pre-code]`.
-     - **Full-Pipeline**: User asks to implement a complete task from scratch $\rightarrow$ activate `[pre-code]`, `[impl]`, `[post-review]`, `[test]`, and `[delivery]`.
+     - **Full-Pipeline**: User asks to implement a complete task from scratch $\rightarrow$ activate `[prd-review]` (only if an unclarified PRD is provided), `[pre-code]`, `[impl]`, `[post-review]`, `[test]`, and `[delivery]`.
 2. **Check & Auto-Heal Dependencies**:
    - For each active slot, verify if its provider skill exists in `~/.agents/skills/`, `~/.gemini/config/skills/`, or `./lib/skills/`:
+     - If `[prd-review]` is active and missing $\rightarrow$ run `npx -y skills add zlpawn/shrimp -g --skill leo-prd-review`.
      - If `[pre-code]` is active and missing $\rightarrow$ run `npx -y skills add zlpawn/shrimp -g --skill leo-coding-standards`.
      - If `[post-review]` is active and missing $\rightarrow$ run `npx -y skills add zlpawn/shrimp -g --skill leo-code-review`. If the diff touches Java code, also ensure `leo-coding-standards` is available.
      - If `[test]` is active and missing $\rightarrow$ run `npx -y skills add zlpawn/shrimp -g --skill leo-code-qa`.
    - If a slot is **skipped**, DO NOT install its provider.
+
+---
+
+### Step 0.5: PRD Clarification & Impact Review (Slot: `prd-review`)
+*(Active in `prd-only` mode, or optionally in `full` mode when an unclarified PRD is supplied; strictly read-only)*
+1. Invoke `leo-prd-review` on the supplied PRD (any source) against the current codebase.
+2. **Phase 1**: Output 《PRD 体检报告 + 反问产品清单》（清晰度评分、改动点、改动范围与影响大小、历史逻辑兼容策略、合理性挑刺与成本 ROI、带推荐选项的 P0/P1 反问清单），并在存在 P0 阻塞项时暂停等待用户与产品对齐。
+3. **Phase 2**: After receiving PM answers, reconcile & run inconsistency check, then output the lean 《需求评审定稿卡》. In `prd-only` mode, conclude here without modifying code.
 
 ---
 

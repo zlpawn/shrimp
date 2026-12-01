@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/ensure_dependencies.mjs",
+    "check:prd": "node scripts/ensure_dependencies.mjs --skill leo-prd-review",
     "check:pre": "node scripts/ensure_dependencies.mjs --skill leo-coding-standards",
     "check:post": "node scripts/ensure_dependencies.mjs --skill leo-code-review",
     "check:qa": "node scripts/ensure_dependencies.mjs --skill leo-code-qa"
