@@ -312,3 +312,39 @@ test("subscription registry lists grok and supports usage and refresh actions", 
   assert.equal(refreshResult.ok, true);
   assert.equal(refreshResult.access_token, "new-token-from-action");
 });
+
+test("readGrokCredential and ensureFreshGrokAuth prefer https://auth.x.ai over cursor::session", async () => {
+  const dir = tmpDir();
+  const authPath = path.join(dir, "auth.json");
+  fs.writeFileSync(authPath, JSON.stringify({
+    "cursor::session": {
+      key: "cursor-session-token",
+      expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+    },
+    "https://auth.x.ai::client-123": {
+      key: "expired-xai-token",
+      refresh_token: "xai-refresh-token",
+      expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
+    },
+  }));
+
+  const auth = await ensureFreshGrokAuth({
+    env: { GROK_AUTH_PATH: authPath },
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        access_token: "fresh-xai-token",
+        refresh_token: "rotated-xai-refresh",
+        expires_in: 3600,
+      }),
+    }),
+  });
+
+  assert.equal(auth.scope, "https://auth.x.ai::client-123");
+  assert.equal(auth.key, "fresh-xai-token");
+
+  const saved = JSON.parse(fs.readFileSync(authPath, "utf8"));
+  assert.equal(saved["cursor::session"].key, "cursor-session-token");
+  assert.equal(saved["https://auth.x.ai::client-123"].key, "fresh-xai-token");
+  assert.equal(saved["https://auth.x.ai::client-123"].refresh_token, "rotated-xai-refresh");
+});

@@ -239,7 +239,7 @@ Router 只负责场景与提示词，**不绑定、不指定任何底层生图�
 2. **下游 Skill 只产出提示词，或走 Step 5 内置画风/兜底**：
    - **自动计算归档目录与文件名**：调用 `node scripts/config.mjs resolve --cat "<场景大类>" --topic "<主题>" --style "<细分风格>"` 或等效逻辑计算得到 `targetDir` 与 `filename`；
    - 优先从当前工作区或上下文中选择功能最完善的生图执行类 Skill（推荐首选 **`leo-codex-imagine`**，支持 Codex 本机订阅 gpt-image-2、第三方中转 API 与 APIMart，自带任务轮询与落盘）；
-   - 也支持环境内可用的其他生图 Skill（如 `leo-antigravity-imagine`、`leo-grok-imagine`、`baoyu-image-gen` 等）；
+   - 也支持环境内可用的其他生图 Skill（如 `leo-antigravity-imagine`、`leo-grok-imagine-video`、`baoyu-image-gen` 等）；
    - **调用生图引擎时，必须显式传入 `--output-dir "<targetDir>"` 与 `--filename "<filename>"`**，确保底层引擎即使未单独配置也会精准落盘到由 Router 规范管理的归档路径；
    - 传入构造好的提示词、参考图路径与画面宽高比（`--aspect-ratio`）。
 3. 无论成功与否，必须将生成的结构化提示词清晰展示给用户；

@@ -2132,13 +2132,13 @@ function collectGroupedModelsFromConfig(config) {
     const skillMounts = {
       ...(GATEWAY_CONFIG.sessionSync?.skillMounts || {}),
       "session-sync": sessionTargets,
-      "leo-grok-imagine": grokImagineTargets,
+      "leo-grok-imagine-video": grokImagineTargets,
     };
     const customClients = getCustomClientKeys();
     const symlinkStatus = SkillInstaller.getSymlinkStatus(os.homedir(), "session-sync", customClients);
-    const grokImagineSymlinkStatus = SkillInstaller.getSymlinkStatus(os.homedir(), "leo-grok-imagine", customClients);
+    const grokImagineSymlinkStatus = SkillInstaller.getSymlinkStatus(os.homedir(), "leo-grok-imagine-video", customClients);
     const isCentralInstalled = SkillInstaller.isInstalled("session-sync");
-    const isGrokImagineInstalled = SkillInstaller.isInstalled("leo-grok-imagine");
+    const isGrokImagineInstalled = SkillInstaller.isInstalled("leo-grok-imagine-video");
     const groupedModels = collectGroupedModelsFromConfig(GATEWAY_CONFIG);
     const skillLibrary = SkillInstaller.buildLibrarySnapshot({
       mounts: skillMounts,
@@ -2151,7 +2151,7 @@ function collectGroupedModelsFromConfig(config) {
       isCentralInstalled,
       isGrokImagineInstalled,
       centralSkillFile: SkillInstaller.getCentralSkillFile("session-sync"),
-      grokImagineSkillFile: SkillInstaller.getCentralSkillFile("leo-grok-imagine"),
+      grokImagineSkillFile: SkillInstaller.getCentralSkillFile("leo-grok-imagine-video"),
       dateRange: GATEWAY_CONFIG.sessionSync?.dateRange || null,
       summaryMode: GATEWAY_CONFIG.sessionSync?.summaryMode || "rule",
       summaryModel: GATEWAY_CONFIG.sessionSync?.summaryModel || "",
@@ -2183,7 +2183,7 @@ function collectGroupedModelsFromConfig(config) {
           Object.entries(incomingSkillMounts).map(([name, value]) => [name, SkillInstaller.normalizeToolMap(value)]),
         ),
         "session-sync": targets,
-        "leo-grok-imagine": grokImagineTargets,
+        "leo-grok-imagine-video": grokImagineTargets,
       };
       const dateRange = payload.dateRange || null;
       const summaryMode = payload.summaryMode || "rule";
@@ -2248,7 +2248,7 @@ function collectGroupedModelsFromConfig(config) {
         grokImagineTargets,
         skillMounts,
         symlinks: SkillInstaller.getSymlinkStatus(os.homedir(), "session-sync", getCustomClientKeys()),
-        grokImagineSymlinks: SkillInstaller.getSymlinkStatus(os.homedir(), "leo-grok-imagine", getCustomClientKeys()),
+        grokImagineSymlinks: SkillInstaller.getSymlinkStatus(os.homedir(), "leo-grok-imagine-video", getCustomClientKeys()),
         skillLibrary: SkillInstaller.buildLibrarySnapshot({ mounts: skillMounts, customClients: getCustomClientKeys() }),
       });
     } catch (err) {
@@ -2275,7 +2275,7 @@ function collectGroupedModelsFromConfig(config) {
     const skillMounts = {
       ...(GATEWAY_CONFIG.sessionSync?.skillMounts || {}),
       "session-sync": sessionTargets,
-      "leo-grok-imagine": grokImagineTargets,
+      "leo-grok-imagine-video": grokImagineTargets,
     };
     const customClients = getCustomClientKeys();
     const library = SkillInstaller.buildLibrarySnapshot({
@@ -2384,7 +2384,7 @@ function collectGroupedModelsFromConfig(config) {
       if (skillName === "session-sync") {
         current.targets = targets;
       }
-      if (skillName === "leo-grok-imagine") {
+      if (skillName === "leo-grok-imagine-video" || skillName === "leo-grok-imagine") {
         current.grokImagineTargets = targets;
       }
 

@@ -3195,7 +3195,7 @@ let skillsLibraryState = {
     query: "",
     category: "all",
     scope: "all",
-    selectedSkill: "leo-grok-imagine",
+    selectedSkill: "leo-grok-imagine-video",
     batchMode: false,
     batchSelected: new Set<string>(),
     stats: { total: 0, installed: 0, managed: 0, local: 0, missing: 0, filtered: 0 },
