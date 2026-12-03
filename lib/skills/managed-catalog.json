@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T14:31:47.811Z",
+  "updatedAt": "2026-12-03T15:55:00.000Z",
   "skills": [
     {
       "id": "leo-fooocus-imagine",
@@ -140,6 +140,27 @@
         "router",
         "架构图",
         "流程图"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-gemini-api-cli",
+      "name": "leo-gemini-api-cli",
+      "title": "Leo Gemini API CLI",
+      "summary": "安装与更新 gemini-api CLI，用 install-skill 安装同版本官方 skill，并在每次调用前出示模型与思考档位选择卡。",
+      "category": "development",
+      "categoryLabel": "开发工程",
+      "icon": "⚡️",
+      "featured": false,
+      "tags": [
+        "gemini",
+        "gemini-api",
+        "cli",
+        "skill",
+        "模型",
+        "思考档位"
       ],
       "requiresDaemon": false,
       "promoted": true,
