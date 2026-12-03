@@ -363,3 +363,44 @@ test("legacy single-key endpoints retry the same configured key", async (t) => {
     ["legacy-key", "legacy-key"],
   );
 });
+
+test("a key that returned 401 is skipped on the next request", async (t) => {
+  let rejectA = true;
+  const fixture = await startRoutingFixture(t, {
+    endpoint: {
+      id: "ep_auth_health",
+      type: "openai-chat",
+      model: "auth-health-model",
+      api_keys: [{ id: "cred_a" }, { id: "cred_b" }],
+      key_strategy: "failover",
+    },
+    secrets: {
+      "ep_auth_health::cred_a": "auth-health-key-a",
+      "ep_auth_health::cred_b": "auth-health-key-b",
+    },
+    respond: async ({ response, apiKey, body }) => {
+      response.setHeader("content-type", "application/json");
+      if (apiKey === "auth-health-key-a" && rejectA) {
+        response.statusCode = 401;
+        response.end(JSON.stringify({ error: { message: "invalid key" } }));
+        return;
+      }
+      response.end(JSON.stringify(openAIChatSuccess(body.model)));
+    },
+  });
+
+  await fixture.send();
+  assert.deepEqual(
+    fixture.requests.map((request) => request.apiKey),
+    ["auth-health-key-a", "auth-health-key-b"],
+  );
+  rejectA = false;
+  fixture.requests.length = 0;
+  await fixture.send();
+  assert.deepEqual(
+    fixture.requests.map((request) => request.apiKey),
+    ["auth-health-key-b"],
+  );
+  const logs = await readFile(fixture.logPath, "utf8");
+  assert.doesNotMatch(logs, /auth-health-key-a|auth-health-key-b/);
+});

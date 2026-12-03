@@ -80,7 +80,6 @@ import {
   buildClaudeCodeModelRoutes,
   buildClaudeInferenceModels,
   getEndpointApiKey,
-  getEndpointApiKeyByStrategy,
   loadGatewayState,
   saveGatewayState,
   selectExposedEndpoints,
@@ -165,10 +164,9 @@ import {
   selectWebSearchEndpoint,
   getWebSearchProvider,
 } from "./lib/web-search/index.mjs";
-import {
-  runCredentialFailover,
-  shouldRetryUpstreamResponse,
-} from "./lib/upstream-retry.mjs";
+import { shouldRetryUpstreamResponse } from "./lib/upstream-retry.mjs";
+import { createCredentialHealthStore } from "./lib/config/credential-health-store.mjs";
+import { runHealthyCredentialRequest } from "./lib/upstream/healthy-credential-request.mjs";
 import {
   addHistoryEntry,
   deleteHistoryEntry,
@@ -8126,6 +8124,18 @@ async function fetchConfiguredOpenAI(
   }
 }
 
+const credentialAttemptCursors = new Map();
+let credentialHealthStore;
+
+function getCredentialHealthStore() {
+  if (!credentialHealthStore) {
+    credentialHealthStore = createCredentialHealthStore({
+      dbPath: path.join(path.dirname(GATEWAY_CONFIG_FILE), "gateway.db"),
+    });
+  }
+  return credentialHealthStore;
+}
+
 async function runConfiguredCredentialRequest({
   provider,
   signal,
@@ -8142,58 +8152,23 @@ async function runConfiguredCredentialRequest({
   }
 
   try {
-    if (strategy === "failover") {
-      return await runCredentialFailover({
-        credentials,
-        parentSignal: signal,
-        request: async ({ credential, attempt, signal: attemptSignal }) => {
-          logInfo("upstream_credential_attempt", {
-            provider: provider.id,
-            strategy,
-            credential_id: credential.credentialId,
-            attempt: attempt + 1,
-          });
-          return request(credential.apiKey, attemptSignal);
-        },
-      });
-    }
-
-    const credential = getEndpointApiKeyByStrategy(
-      provider,
-      GATEWAY_SECRETS,
-      process.env,
-    );
-    if (!credential.apiKey) {
-      throw httpError(401, `API key is not set for provider ${provider.id}.`);
-    }
-
-    logInfo("upstream_credential_selected", {
-      provider: provider.id,
+    return await runHealthyCredentialRequest({
+      endpointId: provider.id,
       strategy,
-      credential_id: credential.credentialId,
-    });
-    const upstreamAbort = createUpstreamAbort(signal);
-    try {
-      let response = await request(credential.apiKey, upstreamAbort.signal);
-      for (
-        let attempt = 0;
-        attempt < UPSTREAM_RETRY_COUNT
-          && await shouldRetryUpstreamResponse(response);
-        attempt += 1
-      ) {
-        logInfo("upstream_retry", {
+      credentials,
+      store: getCredentialHealthStore(),
+      cursors: credentialAttemptCursors,
+      parentSignal: signal,
+      request: (apiKey, attemptSignal) => request(apiKey, attemptSignal),
+      onAttempt({ credential, attempt }) {
+        logInfo("upstream_credential_attempt", {
           provider: provider.id,
-          status: response.status,
-          attempt: attempt + 1,
+          strategy,
           credential_id: credential.credentialId,
+          attempt: attempt + 1,
         });
-        await sleep(UPSTREAM_RETRY_BACKOFF_MS * (attempt + 1));
-        response = await request(credential.apiKey, upstreamAbort.signal);
-      }
-      return response;
-    } finally {
-      upstreamAbort.dispose();
-    }
+      },
+    });
   } catch (error) {
     if (error?.statusCode) throw error;
     const message =
