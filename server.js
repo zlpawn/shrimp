@@ -166,6 +166,7 @@ import {
 } from "./lib/web-search/index.mjs";
 import { shouldRetryUpstreamResponse } from "./lib/upstream-retry.mjs";
 import { createCredentialHealthStore } from "./lib/config/credential-health-store.mjs";
+import { nodeResToFetchLike } from "./lib/http/node-res-to-fetch-like.mjs";
 import { runHealthyCredentialRequest } from "./lib/upstream/healthy-credential-request.mjs";
 import {
   addHistoryEntry,
@@ -8555,40 +8556,6 @@ function grokRelease(provider) {
   slot.running = Math.max(0, slot.running - 1);
   const next = slot.queue.shift();
   if (next) next();
-}
-
-// Adapt a node https.IncomingMessage into the fetch-like shape the existing
-// stream translators expect ({ ok, status, headers.get, body, text, json }).
-function nodeResToFetchLike(res) {
-  let webBody = null;
-  let bufferedPromise = null;
-  return {
-    status: res.statusCode,
-    ok: res.statusCode >= 200 && res.statusCode < 300,
-    headers: {
-      get(name) {
-        return res.headers[String(name).toLowerCase()] || null;
-      },
-    },
-    get body() {
-      if (!webBody) webBody = Readable.toWeb(res);
-      return webBody;
-    },
-    async text() {
-      if (bufferedPromise) return (await bufferedPromise).toString("utf8");
-      if (webBody) throw new Error("grok response body already streamed");
-      bufferedPromise = new Promise((resolve, reject) => {
-        const chunks = [];
-        res.on("data", (c) => chunks.push(c));
-        res.on("end", () => resolve(Buffer.concat(chunks)));
-        res.on("error", reject);
-      });
-      return (await bufferedPromise).toString("utf8");
-    },
-    async json() {
-      return JSON.parse(await this.text());
-    },
-  };
 }
 
 async function fetchGrok(provider, endpointPath, body, signal) {

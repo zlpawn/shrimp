@@ -168,6 +168,29 @@ test("caller abort stops the request and writes no mark", async () => {
   }
 });
 
+test("upstream success is returned even when the health store write fails", async () => {
+  const fixture = await createStore();
+  try {
+    const response = await runHealthyCredentialRequest({
+      endpointId: "ep",
+      strategy: "failover",
+      credentials: [credentials[0]],
+      store: {
+        ...fixture.store,
+        prepare: (...args) => fixture.store.prepare(...args),
+        recordSuccess() {
+          throw new Error("sqlite locked");
+        },
+      },
+      cursors: new Map(),
+      request: async () => new Response("ok", { status: 200 }),
+    });
+    assert.equal(response.status, 200);
+  } finally {
+    await rm(fixture.dir, { recursive: true, force: true });
+  }
+});
+
 test("attempt logs do not contain raw keys", async () => {
   const fixture = await createStore();
   const logs = [];
