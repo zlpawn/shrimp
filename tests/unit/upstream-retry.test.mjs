@@ -57,6 +57,8 @@ test("credential failover retries 429 and every 5xx", async () => {
     }), { status: 429 })),
     true,
   );
+  assert.equal(await shouldFailoverCredential(new Response("", { status: 401 })), true);
+  assert.equal(await shouldFailoverCredential(new Response("", { status: 403 })), true);
 });
 
 test("credential failover stops after min(key count, 3)", async () => {
