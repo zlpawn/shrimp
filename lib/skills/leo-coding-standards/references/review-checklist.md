@@ -50,7 +50,9 @@ UserService.java:48
 - 不建议与当前任务无关的大范围重构。
 - 存在合理例外时，接受更直接或更符合项目局部风格的实现。
 - 历史类修改检查：新增方法或逻辑默认追加在类定义最下方，避免在历史方法之间穿插插空导致提交差异和代码结构混乱。
+- 全限定类名检查：检查新增代码的局部变量、方法返回值、参数与泛型等是否直接使用了全限定类名；除同文件同名类冲突消歧外，应通过 `import` 引入并使用简短类名。
 - 库表设计检查：涉及 DDL 时，检查所有字段（TEXT/BLOB 除外）是否显式定义 NOT NULL 与默认值 DEFAULT；严禁定义 UNIQUE 唯一索引，数据唯一性必须通过应用层分布式锁或幂等机制保证。
+- MyBatis 条件构造检查：若项目已引入 MyBatis-Plus 相关包，检查条件查询/更新是否优先使用 `LambdaQueryWrapper` / `LambdaUpdateWrapper` 方法引用写法，避免硬编码字符串列名；若项目未引入相关包，则按已有历史规范执行，不建议为此新增依赖。
 - Apollo 配置检查：检查所有 `@Value` 是否均在占位符冒号 `:` 后面显式提供默认兜底值（`${key:default}`）；复杂结构是否优先采用 `@ApolloJsonValue` 且同样在 `:` 后面包含合法默认值（如 `{}` 或 `[]`），严禁无冒号默认值的裸注入或只在 Java 业务层靠 if 兜底。
 - 强类型契约与实体接收检查：检查接口入参（如 Controller `@RequestBody`）、返回值、RPC/Feign 契约或方法传参是否滥用了 `Map`、`JSONObject`（或 `JsonNode` 等）弱类型黑盒对象；如有，必须建议改为显式创建具备具体字段、类型和注释的专有实体类（DTO/Param/VO），杜绝属性盲盒。
 - Spring Bean 注入检查：检查所有 Spring 托管 Bean 是否均仅通过字段 `@Autowired` 或 `@Resource` 注入；严禁使用构造方法注入或通过 Lombok `@RequiredArgsConstructor` / `@AllArgsConstructor` 隐式构造注入。

@@ -88,6 +88,7 @@
 - 保持同一方法中的抽象层级一致。
 - 优先组合而非为复用少量实现细节建立继承层级。
 - 向既有/历史类中追加新方法或新逻辑时，默认追加在类定义的最下方（底层），避免在存量代码中间穿插改动打乱既有结构和 Git 追溯。
+- **避免在正文中书写全限定类名**：声明局部变量、方法返回值、方法参数、泛型类型或执行类型转换时，应通过 `import` 引入并使用简短类名，不要直接写全限定类名（如 `com.example.foo.BarDTO`）。仅当同一文件内同时引用了两个不同包但同名的类导致冲突时，才允许对其中一处使用全限定类名消歧。
 
 ### 异常
 
@@ -130,6 +131,13 @@
 
 - **字段非空与默认值**：库表设计中所有字段均不允许为 `NULL`，必须显式定义为 `NOT NULL` 并提供业务含义明确或安全的默认值（如数值 `DEFAULT 0`、字符 `DEFAULT ''`、时间 `DEFAULT CURRENT_TIMESTAMP` 等）。仅 `TEXT`、`BLOB` 等大文本/二进制大对象类型除外。严禁使用 NULL 避免 SQL 三值逻辑陷阱、索引空间浪费和 Java ORM 映射时的 NPE。
 - **唯一性与防重机制**：库表中严禁创建唯一索引（`UNIQUE KEY` / `UNIQUE INDEX`）。数据的唯一性与并发防重诉求统一上移至业务应用层，通过分布式锁（如基于 Redis / Redisson 的业务分布式锁、防重 Token 等）结合前置查询严格保证。彻底规避软删除（`is_deleted`）冲突、高并发插入时 InnoDB Gap Lock/Next-Key Lock 死锁，并自然适配分库分表与数据归档清洗场景。
+- **MyBatis 条件构造风格（`SHOULD`）**：当项目已引入 MyBatis-Plus 相关依赖时，单表条件构造优先使用 `LambdaQueryWrapper` / `LambdaUpdateWrapper` 等 Lambda 写法配合方法引用，以获得编译期字段校验并避免硬编码字符串列名（例如：
+  ```java
+  new LambdaQueryWrapper<EntityPO>()
+          .eq(EntityPO::getBizCode, bizCode)
+          .eq(EntityPO::getStatus, 1)
+  ```
+  ）；若当前项目未引入 `LambdaQueryWrapper` 等相关包，不得为此新增依赖，直接沿用代码库既有的持久层历史规范（如 XML Mapper、注解 SQL 或已有 Wrapper/Example 写法）。
 
 ### Apollo 配置注入与管理
 
