@@ -1,0 +1,11 @@
+{
+  "name": "leo-diagram-router",
+  "version": "1.0.0",
+  "description": "面向架构图、流程图、时序图、数据可视化与旧图重绘的智能图表路由、质量门禁与归档调度中枢，主力调度 diagram-design 并支持 Mermaid / PlantUML / Excalidraw / draw.io 交付与 ~/素材/diagram/ 分层归档",
+  "type": "module",
+  "scripts": {
+    "probe": "node scripts/probe.mjs",
+    "probe:json": "node scripts/probe.mjs --json",
+    "config": "node scripts/config.mjs"
+  }
+}

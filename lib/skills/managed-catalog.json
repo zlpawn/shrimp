@@ -120,6 +120,32 @@
       "managed": true
     },
     {
+      "id": "leo-diagram-router",
+      "name": "leo-diagram-router",
+      "title": "Leo 图表路由与归档中枢",
+      "summary": "独立引导式图表路由、质量门禁与归档中枢：主力调度 diagram-design（54 种图表、正交连线与几何校验、旧图重绘），支持 Mermaid / PlantUML / Excalidraw / draw.io 交付，以及 ~/素材/diagram/ 分层归档。",
+      "category": "creative",
+      "categoryLabel": "创意与演示",
+      "icon": "📐",
+      "featured": true,
+      "tags": [
+        "diagram",
+        "architecture",
+        "flowchart",
+        "sequence",
+        "svg",
+        "mermaid",
+        "drawio",
+        "excalidraw",
+        "router",
+        "架构图",
+        "流程图"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
       "id": "leo-tdx-stock",
       "name": "leo-tdx-stock",
       "title": "Leo TDX 股票数据",
