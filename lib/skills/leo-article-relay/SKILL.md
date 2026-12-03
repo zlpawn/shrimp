@@ -77,6 +77,19 @@ node <skillDir>/scripts/lark-to-craft.mjs "<urlOrToken>" -o ./my-lark-articles -
 node <skillDir>/scripts/lark-to-craft.mjs "<urlOrToken>" --dry-run
 ```
 
+#### Step 4: 多源目录树增量同步与远程调度（防风控 / 定时任务）
+当需要持续同步一个或多个飞书父目录到 Craft 指定文件夹（自动建子目录、无变化跳过、原地更新、错峰限流熔断）时，使用 `lark-sync-tree.mjs`（或在本地通过 `lark-sync-remote.mjs` 远程触发公司电脑）：
+```bash
+# 添加一个飞书父目录 <-> Craft 目标文件夹映射（可配置多个）
+node <skillDir>/scripts/lark-sync-tree.mjs --add-source --id yaoshixiang --name "钥匙箱" --url "<feishuWikiUrl>" --folder "<craftFolderId>"
+
+# 仅探测元数据试跑
+node <skillDir>/scripts/lark-sync-tree.mjs --dry-run --meta-only --no-jitter --force --json
+
+# 本地通过 leo-workspace-router SSH 远程触发公司电脑执行
+node <skillDir>/scripts/lark-sync-remote.mjs --host macc --json
+```
+
 ---
 
 ### 3. 飞书富文本到 Craft 的映射规则
