@@ -98,12 +98,15 @@ node <skillDir>/scripts/cli.mjs config get
 node <skillDir>/scripts/cli.mjs config set --output-dir "~/素材/google-flow" --default-resolution "720p"
 ```
 
-### 6. 出角色定妆图并导入角色库（两步，均 0 点数）
+### 6. 出角色定妆图并入库（两种方式，均 0 点数）
 ```bash
-# 第一步：生成定妆图（图片模式免费）
-node <skillDir>/scripts/cli.mjs --prompt "银渐层公猫定妆照，银白色短毛，脸型清瘦" --mode image
+# 方式 A：一步原生生成角色人像并命名落库（走 /character 页，0 点数）
+node <skillDir>/scripts/cli.mjs --character-generate --character "银渐层公猫" \
+  --prompt "银渐层公猫定妆照，银白色短毛，脸型清瘦" \
+  --personality "四岁银渐层公猫，沉稳老练的拳手"
 
-# 第二步：把这张图导入 Flow 角色库并命名
+# 方式 B：两步（先在项目内出定妆图归档本地，再挑选导入角色库）
+node <skillDir>/scripts/cli.mjs --prompt "银渐层公猫定妆照，银白色短毛，脸型清瘦" --mode image
 node <skillDir>/scripts/cli.mjs --character "银渐层公猫" \
   --personality "四岁银渐层公猫，沉稳老练的拳手" \
   --media "Cat standing in boxing ring"
@@ -139,7 +142,8 @@ node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in bo
 | `--res`, `--resolution`| - | 视频清晰度：`720p` 或 `360p` | `720p` |
 | `--count` | `-n` | 单次生成批次（默认 `1`，最省点数） | `1` |
 | `--mode` | `-m` | 生成模式：`video`（15 秒视频，60 点）或 `image`（定妆图，**0 点**） | `video` |
-| `--character` | - | 角色导入：把已生成的定妆图挂到角色上并命名落库（**0 点**） | - |
+| `--character-generate` | - | 一步原生创建角色并生成人像（走 `/character`，需配合 `--prompt`，**0 点**） | `false` |
+| `--character` | - | 角色导入/命名：配合 `--character-generate` 指定角色名，或单独使用导入已有定妆图（**0 点**） | - |
 | `--personality` | - | 配合 `--character`：角色行为举止/人设描述 | - |
 | `--media` | - | 配合 `--character`：素材标题关键词（缺省取 `--prompt` 前 20 字） | - |
 | `--characters` | - | 批量创建角色，`"名称:素材关键词,名称:素材关键词"` | - |

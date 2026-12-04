@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T14:31:47.811Z",
+  "updatedAt": "2026-12-03T15:55:00.000Z",
   "skills": [
     {
       "id": "leo-fooocus-imagine",
@@ -114,6 +114,53 @@
         "wps",
         "幻灯片",
         "演示文稿"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-diagram-router",
+      "name": "leo-diagram-router",
+      "title": "Leo 图表路由与归档中枢",
+      "summary": "独立引导式图表路由、质量门禁与归档中枢：主力调度 diagram-design（54 种图表、正交连线与几何校验、旧图重绘），支持 Mermaid / PlantUML / Excalidraw / draw.io 交付，以及 ~/素材/diagram/ 分层归档。",
+      "category": "creative",
+      "categoryLabel": "创意与演示",
+      "icon": "📐",
+      "featured": true,
+      "tags": [
+        "diagram",
+        "architecture",
+        "flowchart",
+        "sequence",
+        "svg",
+        "mermaid",
+        "drawio",
+        "excalidraw",
+        "router",
+        "架构图",
+        "流程图"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-gemini-api-cli",
+      "name": "leo-gemini-api-cli",
+      "title": "Leo Gemini API CLI",
+      "summary": "安装与更新 gemini-api CLI，用 install-skill 安装同版本官方 skill，并在每次调用前出示模型与思考档位选择卡。",
+      "category": "development",
+      "categoryLabel": "开发工程",
+      "icon": "⚡️",
+      "featured": false,
+      "tags": [
+        "gemini",
+        "gemini-api",
+        "cli",
+        "skill",
+        "模型",
+        "思考档位"
       ],
       "requiresDaemon": false,
       "promoted": true,

@@ -1237,3 +1237,176 @@ test("Claude Code receives OpenAI Chat streamed tool calls as parseable tool_use
   // No placeholder text block should be injected when a tool call streamed.
   assert.equal(blocks.some((block) => block?.type === "text" && block.text.includes("[upstream returned no text]")), false);
 });
+
+test("Claude Code round-trips Gemini OpenAI-chat thought_signature and injects validator bypass for uncached history", async (t) => {
+  const capturedRequests = [];
+  const mock = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      const body = JSON.parse(raw);
+      capturedRequests.push(body);
+      if (capturedRequests.length === 1) {
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        const chunk = (delta, finishReason = null, usage) => `data: ${JSON.stringify({
+          id: "chatcmpl-gemini-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "gemini-4-neon",
+          choices: [{ index: 0, delta, finish_reason: finishReason }],
+          ...(usage ? { usage } : {}),
+        })}\n\n`;
+        response.write(chunk({
+          role: "assistant",
+          tool_calls: [{
+            index: 0,
+            id: "call_gemini_websearch_1",
+            type: "function",
+            function: { name: "WebSearch", arguments: "" },
+            extra_content: { google: { thought_signature: "sig_gemini_real_token_1" } },
+          }],
+        }));
+        response.write(chunk({
+          tool_calls: [{ index: 0, function: { arguments: "{\"query\":\"shrimp\"}" } }],
+        }, "tool_calls", { prompt_tokens: 10, completion_tokens: 5 }));
+        response.write("data: [DONE]\n\n");
+        response.end();
+        return;
+      }
+
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(`data: ${JSON.stringify({
+        id: "chatcmpl-gemini-2",
+        object: "chat.completion.chunk",
+        created: 2,
+        model: "gemini-4-neon",
+        choices: [{ index: 0, delta: { role: "assistant", content: "Done searching." }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 20, completion_tokens: 4 },
+      })}\n\n`);
+      response.write("data: [DONE]\n\n");
+      response.end();
+    });
+  });
+  const mockPort = await listen(mock);
+  t.after(() => mock.close());
+
+  const reservation = http.createServer();
+  const gatewayPort = await listen(reservation);
+  await new Promise((resolve) => reservation.close(resolve));
+
+  const tempDir = await mkdtemp(path.join(tmpdir(), "local-ai-gateway-gemini-sig-"));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+  const configFile = path.join(tempDir, "gateway.config.json");
+  await writeFile(configFile, JSON.stringify({
+    server: { host: "127.0.0.1", port: gatewayPort },
+    clients: {
+      code: {
+        endpoints: [{
+          id: "ep_gemini_chat",
+          name: "gemini-api",
+          type: "openai-chat",
+          base_url: `http://127.0.0.1:${mockPort}/v1`,
+          api_key: "env:MOCK_API_KEY",
+          models: ["gemini-4-neon"],
+          model_mapping: {},
+        }],
+      },
+    },
+  }));
+
+  const gateway = spawn(process.execPath, ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      GATEWAY_CONFIG_FILE: configFile,
+      GATEWAY_NO_OPEN: "1",
+      GATEWAY_PORT: String(gatewayPort),
+      CLAUDE_3P_SYNC_DISABLED: "1",
+      CLAUDE_CODE_SYNC_DISABLED: "1",
+      MOCK_API_KEY: "test-key",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => {
+    if (gateway.exitCode == null) gateway.kill();
+  });
+  await waitForHealth(gatewayPort, gateway);
+
+  const turn1 = await fetch(`http://127.0.0.1:${gatewayPort}/code/v1/messages`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer all",
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "anthropic.gateway.ep_gemini_chat.gemini-4-neon",
+      max_tokens: 64,
+      stream: true,
+      tools: [{
+        name: "WebSearch",
+        description: "Search the web",
+        input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+      }],
+      messages: [{ role: "user", content: "Search shrimp" }],
+    }),
+  });
+  assert.equal(turn1.status, 200);
+  await turn1.text();
+
+  const turn2 = await fetch(`http://127.0.0.1:${gatewayPort}/code/v1/messages`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer all",
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "anthropic.gateway.ep_gemini_chat.gemini-4-neon",
+      max_tokens: 64,
+      stream: true,
+      tools: [{
+        name: "WebSearch",
+        description: "Search the web",
+        input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+      }],
+      messages: [
+        { role: "user", content: "Earlier turn from another model" },
+        {
+          role: "assistant",
+          content: [{ type: "tool_use", id: "call_prior_uncached", name: "WebSearch", input: { query: "old" } }],
+        },
+        {
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: "call_prior_uncached", content: "old result" }],
+        },
+        {
+          role: "assistant",
+          content: [{ type: "tool_use", id: "call_gemini_websearch_1", name: "WebSearch", input: { query: "shrimp" } }],
+        },
+        {
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: "call_gemini_websearch_1", content: "fresh result" }],
+        },
+      ],
+    }),
+  });
+  assert.equal(turn2.status, 200);
+  await turn2.text();
+
+  assert.equal(capturedRequests.length, 2);
+  const replay = capturedRequests[1];
+  const uncachedAssistant = replay.messages[1];
+  const cachedAssistant = replay.messages[3];
+  assert.equal(
+    uncachedAssistant.tool_calls[0].extra_content?.google?.thought_signature,
+    "skip_thought_signature_validator",
+  );
+  assert.equal(
+    cachedAssistant.tool_calls[0].extra_content?.google?.thought_signature,
+    "sig_gemini_real_token_1",
+  );
+});
