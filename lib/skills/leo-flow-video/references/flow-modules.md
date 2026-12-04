@@ -20,9 +20,10 @@
 
 | 路由 | 结果 |
 | :--- | :--- |
-| `/project/<id>/character` | ✅ 200 — 角色列表页 |
-| `/project/<id>/character/new` | ✅ 200 — 角色创建页 |
-| `/project/<id>/scene/new` | ✅ 200 — 场景时间线编辑器 |
+| `/project/<id>/character` | ✅ 200 — **真正的角色创建页**（`flow-character-page`） |
+| `/project/<id>/character/new` | ⚠️ **并非新建路由** — 被 `character/:characterId` 当成 ID `"new"` 挂载了编辑页 |
+| `/project/<id>/character/<uuid>` | ✅ 200 — 已有角色编辑页（`flow-character-edit-page`） |
+| `/project/<id>/scene/new` | ⚠️ **同样被 `scene/:sceneId` 当成 `"new"`**（坏的）；应走顶部 `+` → 新建场景 |
 | `/project/<id>/scene` | ❌ 404 |
 | `/project/<id>/scenes` | ❌ 404 |
 | `/project/<id>/characters` | ❌ 404 |
@@ -52,7 +53,7 @@
 `/character` 这个地址；而从侧栏进去时走的其实是同一套内部状态。
 
 > **实践结论**：判断当前处于哪个模块，绝不能读 URL，必须读 DOM（侧栏选中态 + 内容区特征）。
-> 想稳定直达某模块，用已知可用的深链 `/character`、`/character/new`、`/scene/new`。
+> 想稳定直达角色创建页，使用深链 **`/character`**（不要用 `/character/new`）；场景创建通过顶部 `+` →「新建场景」进入 `/scene/<uuid>`。
 
 ---
 
@@ -78,7 +79,9 @@
 > 对"两只猫"这类需求，**"百变角色"（万物皆可为角色）** 是官方给出的口子——
 > 意味着非人类主体可以注册为角色资产，这是解决跨镜头猫咪一致性的正路。
 
-### 2.2 创建页 `/project/<id>/character/new`
+### 2.2 角色编辑页 `/project/<id>/character/<uuid>`（误用 `/character/new` 的真相）
+
+> **2026-12-03 源码与实测修正**：Flow 路由表只有 `character` 与 `character/:characterId`，**没有 `character/new`**。直接访问 `/character/new` 会把 `"new"` 当成 `:characterId` 打开编辑页。
 
 页面结构（从上到下）：
 
@@ -87,16 +90,15 @@
 3. 语音：`voice_selection 选择语音`（配 TTS 用）
 4. **角色信息（可选）**：官方文案 —— *"Flow 智能体可以利用此信息，帮助您根据角色创作场景。"*
    - `textarea.personality-textarea`，占位符"描述角色的行为举止…"
-5. 角色图片：
+5. 角色图片槽位：
    - `upload 上传`（本地图片）
    - `add 从项目中添加`（复用已有素材）
-   - `portrait 生成人像`（默认选中，`chip-button-active`）
-   - `accessibility_new 生成全身像`（**默认禁用**，`chip-button-disabled`；填入提示词后仍保持禁用）
+   - `portrait 生成人像` / `accessibility_new 生成全身像`：**这两个按钮是槽位切换 Tab（`flow-slot-chip-button`），不是生成按钮**；默认已在 `portrait` 槽位，`body` 槽位在人像未生成前处于 `disabled`。
 6. 提示词：`div.ProseMirror`，占位符"描述您的角色…"
 7. 格式选择器：`🍌 Nano Banana 2.1`（图像模型系列）
-8. 生成：`button[aria-label="开始生成"]`
+8. 生成：`button[aria-label="开始生成"]`（`button.generate-icon-button`）
 
-**生成产物是图片（角色定妆图），不是视频。** 生成后通过顶栏 `完成` 落库为可复用角色。
+**生成产物是图片（角色定妆图），不是视频。** 在 `/project/<id>/character` 创建页点击 `开始生成` 时，前端会自动先调 `C4BZMd`（`create_entity`）拿到真实 UUID，再发 `ogiZ0b`（`generate_image_into_entity`）并跳转到 `/character/<uuid>` 出图。
 
 > **计费**：该页设置浮层显示 **"生成将消耗 0 个点数"** —— 角色定妆图生成是**免费**的
 > （与视频模块每次 60 点完全不同），所以可以放心迭代。
@@ -144,22 +146,22 @@ POST https://flow.google.com/_/AiSandboxAngularFrontend/data/batchexecute?rpcids
 - 尝试过的组合：`生成人像` chip 默认态、提示词中英混写、重填后重试 —— 均返回同一错误
 - 排除项：非欠费（页面显示 0 点）、非权限（账号为 Google One PRO）
 
-### 6.4 结论与**已验证的修复方案**（2026-11-30 更新）
+### 6.4 结论与根因定位（2026-12-03 源码与实测完全查明）
 
 #### 根因定位
 
-| 现象 | 判定 |
+| 现象 | 真正原因 |
 | :--- | :--- |
-| `character/new` 页点击生成 → `WuwhI` 返回 `"[]"`、`nzlxg` 只返回配额 | ❌ 该页生成链路本身不可用 |
-| 视频模块切「图片」模式 → `ogiZ0b` 返回完整任务 ID + 进度 21%→28%→100% | ✅ **图片生成能力完全正常** |
-| 成功请求的响应里也带 `[["e",4,null,null,NNN]]` 尾 | ⚠️ `e,4` 是**无害**的，不是失败标志 |
+| 点「生成人像」不出图 | `flow-slot-chip-button` 只是 `portrait`/`body` 槽位切换 Tab，默认已激活 `portrait`；真正提交按钮是 `button[aria-label="开始生成"]` |
+| `/character/new` 点「开始生成」发 `ogiZ0b` 返 `[5]` | Flow 未注册 `character/new`，`"new"` 被当成 `:characterId`；向服务端传 `entityId: "new"` 触发 gRPC `NOT_FOUND (5)` |
+| `WuwhI` 返回 `"[]"` | `WuwhI` 是页面埋点上报 RPC（`PAGE_VIEW`），返回空数组属于正常埋点响应，与角色查询无关 |
+| `/project/<id>/character` 点「开始生成」 | ✅ **原生链路完全可用**：先发 `C4BZMd`（`create_entity`）创建真实 UUID，再发 `ogiZ0b` 生成 `1376×768` 人像并解锁「生成全身像」 |
 
-> **重要修正**：上一版把 `e,4` 当成错误码，判断有误。真正失败的信号是
-> `wrb.fr` 的 payload 为空/异常（如 `"[]"`），而不是末尾的 `e,4`。
+> **两种可用方案**：
+> 1. **原生一步生成（`--character-generate`）**：进入 `/project/<id>/character`（不带 `/new`）填提示词并 CDP 点击「开始生成」，0 点数直出人像与角色实体；
+> 2. **两步素材导入（`--mode image` + `--character`）**：先在项目页「图片」模式出图并归档，再在 `/character` 点「从项目中添加」绑定命名，适合多候选图筛选场景。
 
-#### 修复方案：绕开 `character/new` 页
-
-**不要再驱动 `character/new` 页生成定妆图**，改走已验证可用的图片生成链路：
+#### 原先的绕行方案（同样可用）：先 `--mode image` 再 `--character` 导入
 
 ```text
 1. 在项目根路由 /project/<id> 的设置浮层里把模式切到「图片」（Nano Banana 2.1，0 点）
@@ -420,10 +422,9 @@ node scripts/cli.mjs --prompt "银渐层公猫定妆照，银白色短毛，脸�
 
 实测产物：`成片/原始版/<标题>_16x9.jpg`（0.70 MB），`pointsCost: 0`。
 
-### 7.1 绕开 `character/new` 的原因
+### 7.1 绕开 `/character/new` 的原因
 
-该页的生成 RPC 恒返回空 payload，**但视频模块的「图片」模式（Nano Banana 2.1）完全可用**。
-因此角色定妆图的正确做法是：用 `--mode image` 出图 → 再在角色页「上传」或「从项目中添加」落库。
+`/project/<id>/character/new` 并非合法新建路由（`"new"` 会被当作角色 ID 导致 `ogiZ0b` 找不到实体返回 `[5]`）。若要在角色页直接出图，必须访问 **`/project/<id>/character`**（已封装为 `--character-generate`）；若要先出图再挑选导入，则用 `--mode image` + `--character` 组合。
 
 ### 7.2 五个必须照做的技术约束
 
