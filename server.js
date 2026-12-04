@@ -23,6 +23,11 @@ import {
   DEFAULT_DEEPSEEK_AUTO_CONTINUE_SETTINGS,
 } from "./lib/codex/deepseek-auto-continue.mjs";
 import { extractCompactionSummary } from "./lib/codex/compaction-helper.mjs";
+import {
+  attachOpenAIChatThoughtSignature,
+  cacheThoughtSignature,
+  extractOpenAIChatThoughtSignature,
+} from "./lib/gemini/thought-signature-cache.mjs";
 
 
 
@@ -5222,7 +5227,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
 
   const upstreamBody =
     route.provider?.type === "openai-chat" || route.provider?.type === "workbuddy" || route.provider?.type === "quick"
-      ? anthropicMessagesToOpenAIChat(body, route.model)
+      ? anthropicMessagesToOpenAIChat(body, route.model, { provider: route.provider })
       : {
           ...body,
           model: route.model,
@@ -5263,7 +5268,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
 
   if (injectedSearch.selected && route.provider) {
     if (route.provider.type === "openai-chat") {
-      const chatBody = withoutStreamFlag(anthropicMessagesToOpenAIChat(body, route.model));
+      const chatBody = withoutStreamFlag(anthropicMessagesToOpenAIChat(body, route.model, { provider: route.provider }));
       const loop = await runGatewayWebSearchChatLoop({
         body: chatBody,
         selected: injectedSearch.selected,
@@ -5295,7 +5300,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
               route.provider,
               "/v1/chat/completions",
               {
-                ...withoutStreamFlag(anthropicMessagesToOpenAIChat(retryBody, route.model)),
+                ...withoutStreamFlag(anthropicMessagesToOpenAIChat(retryBody, route.model, { provider: route.provider })),
                 stream: false,
               },
               clientReq,
@@ -5509,7 +5514,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
       context,
       fetchAgain: async (retryBody) => {
         const converted = route.provider.type === "openai-chat" || route.provider.type === "workbuddy" || route.provider.type === "quick"
-          ? anthropicMessagesToOpenAIChat(retryBody, route.model)
+          ? anthropicMessagesToOpenAIChat(retryBody, route.model, { provider: route.provider })
           : { ...retryBody, model: route.model };
         return route.provider.type === "openai-chat" || route.provider.type === "workbuddy" || route.provider.type === "quick"
           ? fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", converted, clientReq)
@@ -5532,7 +5537,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
       });
       const altBody =
         altRoute.provider?.type === "openai-chat" || altRoute.provider?.type === "workbuddy" || altRoute.provider?.type === "quick"
-          ? anthropicMessagesToOpenAIChat(body, altRoute.model || altRoute.upstream_model)
+          ? anthropicMessagesToOpenAIChat(body, altRoute.model || altRoute.upstream_model, { provider: altRoute.provider })
           : { ...body, model: altRoute.model || altRoute.upstream_model };
       if (altRoute.provider?.type === "workbuddy" && Array.isArray(altBody.messages)) {
         if (altBody.messages.length === 0 || altBody.messages[0]?.role !== "system") {
@@ -6676,7 +6681,7 @@ async function forwardResolvedCodexResponse({
           ...event,
         }),
         fetchResponse: async (loopBody) => {
-          const chatRequest = responsesRequestToChat(loopBody, resolvedModel);
+          const chatRequest = responsesRequestToChat(loopBody, resolvedModel, { provider: route.provider });
           if (route.provider?.type === "workbuddy" && Array.isArray(chatRequest.body?.messages)) {
             if (chatRequest.body.messages.length === 0 || chatRequest.body.messages[0]?.role !== "system") {
               chatRequest.body.messages = [
@@ -6700,7 +6705,7 @@ async function forwardResolvedCodexResponse({
             clientReq,
             context,
             fetchAgain: async (retryBody) => {
-              const retryRequest = responsesRequestToChat(retryBody, resolvedModel);
+              const retryRequest = responsesRequestToChat(retryBody, resolvedModel, { provider: route.provider });
               if (route.provider?.type === "workbuddy" && Array.isArray(retryRequest.body?.messages)) {
                 if (retryRequest.body.messages.length === 0 || retryRequest.body.messages[0]?.role !== "system") {
                   retryRequest.body.messages = [
@@ -6750,7 +6755,7 @@ async function forwardResolvedCodexResponse({
       return;
     }
 
-    const chatRequest = responsesRequestToChat(body, resolvedModel);
+    const chatRequest = responsesRequestToChat(body, resolvedModel, { provider: route.provider });
     if (route.provider?.type === "workbuddy") {
       const convId = body.conversation_id || context.conversationId || clientReq?.headers?.["x-conversation-id"] || "";
       if (convId && chatRequest.body) {
@@ -6780,7 +6785,7 @@ async function forwardResolvedCodexResponse({
       clientReq,
       context,
       fetchAgain: async (retryBody) => {
-        const retryRequest = responsesRequestToChat(retryBody, resolvedModel);
+        const retryRequest = responsesRequestToChat(retryBody, resolvedModel, { provider: route.provider });
         if (route.provider?.type === "workbuddy" && Array.isArray(retryRequest.body?.messages)) {
           if (retryRequest.body.messages.length === 0 || retryRequest.body.messages[0]?.role !== "system") {
             retryRequest.body.messages = [
@@ -6814,7 +6819,7 @@ async function forwardResolvedCodexResponse({
           protocol: "responses",
         });
         const altResolvedModel = altRoute.upstream_model || resolveModel(requestedModel);
-        const altChatRequest = responsesRequestToChat(body, altResolvedModel);
+        const altChatRequest = responsesRequestToChat(body, altResolvedModel, { provider: altRoute.provider });
         if (altRoute.provider?.type === "workbuddy" && Array.isArray(altChatRequest.body?.messages)) {
           if (altChatRequest.body.messages.length === 0 || altChatRequest.body.messages[0]?.role !== "system") {
             altChatRequest.body.messages = [
@@ -8845,6 +8850,7 @@ async function collectChatSseAsChatCompletion(upstream, requestedModel) {
           id: "",
           type: "function",
           function: { name: "", arguments: "" },
+          thoughtSignature: "",
         });
       }
       const state = toolCalls.get(index);
@@ -8854,6 +8860,9 @@ async function collectChatSseAsChatCompletion(upstream, requestedModel) {
       if (toolDelta.function?.arguments) {
         state.function.arguments += toolDelta.function.arguments;
       }
+      const sig = extractOpenAIChatThoughtSignature(toolDelta)
+        || (index === 0 && !state.thoughtSignature ? extractOpenAIChatThoughtSignature(delta) : "");
+      if (sig) state.thoughtSignature = sig;
     }
 
     if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -8868,14 +8877,20 @@ async function collectChatSseAsChatCompletion(upstream, requestedModel) {
 
   const assembledToolCalls = [...toolCalls.entries()]
     .sort(([left], [right]) => left - right)
-    .map(([, call], index) => ({
-      id: call.id || `call_${index}`,
-      type: call.type || "function",
-      function: {
-        name: call.function.name || "tool",
-        arguments: call.function.arguments || "{}",
-      },
-    }));
+    .map(([, call], index) => {
+      const assembled = {
+        id: call.id || `call_${index}`,
+        type: call.type || "function",
+        function: {
+          name: call.function.name || "tool",
+          arguments: call.function.arguments || "{}",
+        },
+      };
+      if (call.thoughtSignature) {
+        assembled.extra_content = { google: { thought_signature: call.thoughtSignature } };
+      }
+      return assembled;
+    });
   if (assembledToolCalls.length) {
     message.tool_calls = assembledToolCalls;
     if (!finishReason || finishReason === "stop") finishReason = "tool_calls";
@@ -10054,7 +10069,7 @@ function openAIChatContentToResponsesContent(content, role) {
   return parts;
 }
 
-function anthropicMessagesToOpenAIChat(body, resolvedModel) {
+function anthropicMessagesToOpenAIChat(body, resolvedModel, { provider = null } = {}) {
   const messages = [];
 
   if (body.system) {
@@ -10065,7 +10080,7 @@ function anthropicMessagesToOpenAIChat(body, resolvedModel) {
   }
 
   for (const message of body.messages || []) {
-    const converted = anthropicMessageToOpenAIChatMessage(message);
+    const converted = anthropicMessageToOpenAIChatMessage(message, { provider, model: resolvedModel });
     if (Array.isArray(converted)) messages.push(...converted);
     else if (converted) messages.push(converted);
   }
@@ -10099,7 +10114,7 @@ function anthropicMessagesToOpenAIChat(body, resolvedModel) {
   return upstreamBody;
 }
 
-function anthropicMessageToOpenAIChatMessage(message) {
+function anthropicMessageToOpenAIChatMessage(message, { provider = null, model = "" } = {}) {
   if (!message || typeof message !== "object") return null;
   const role = message.role === "assistant" ? "assistant" : "user";
   const content = message.content;
@@ -10124,14 +10139,24 @@ function anthropicMessageToOpenAIChatMessage(message) {
       continue;
     }
     if (block.type === "tool_use") {
-      toolCalls.push({
+      const toolCall = {
         id: block.id || randomUUID(),
         type: "function",
         function: {
           name: block.name || "tool",
           arguments: JSON.stringify(block.input || {}),
         },
+      };
+      const blockSig = extractOpenAIChatThoughtSignature(block);
+      if (blockSig) {
+        toolCall.extra_content = { google: { thought_signature: blockSig } };
+      }
+      attachOpenAIChatThoughtSignature(toolCall, {
+        provider,
+        model,
+        isFirstInTurn: toolCalls.length === 0,
       });
+      toolCalls.push(toolCall);
       continue;
     }
     if (block.type === "tool_result") {
@@ -10514,10 +10539,15 @@ function openAIChatCompletionToAnthropicMessage(upstreamJson, requestedModel) {
   if (text) content.push({ type: "text", text });
 
   if (Array.isArray(message.tool_calls)) {
-    for (const toolCall of message.tool_calls) {
+    for (let index = 0; index < message.tool_calls.length; index++) {
+      const toolCall = message.tool_calls[index];
+      const toolId = toolCall.id || randomUUID();
+      const sig = extractOpenAIChatThoughtSignature(toolCall)
+        || (index === 0 ? extractOpenAIChatThoughtSignature(message) : "");
+      if (sig) cacheThoughtSignature(toolId, sig);
       content.push({
         type: "tool_use",
-        id: toolCall.id || randomUUID(),
+        id: toolId,
         name: toolCall.function?.name || "tool",
         input: normalizeToolArguments(toolCall.function?.arguments),
       });
@@ -12300,12 +12330,20 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
             id: "",
             name: "",
             arguments: "",
+            thoughtSignature: "",
           });
         }
         const state = toolStates.get(key);
         if (toolDelta?.id) state.id = String(toolDelta.id);
         if (toolDelta?.function?.name) state.name += String(toolDelta.function.name);
         if (toolDelta?.function?.arguments) state.arguments += String(toolDelta.function.arguments);
+        const toolSig = extractOpenAIChatThoughtSignature(toolDelta);
+        if (toolSig) {
+          state.thoughtSignature = toolSig;
+        } else if (state.seq === 0 && !state.thoughtSignature) {
+          const deltaSig = extractOpenAIChatThoughtSignature(delta);
+          if (deltaSig) state.thoughtSignature = deltaSig;
+        }
         if (!sawToolUse) logInfo("openai_chat_as_anthropic_stream_tool_call", { request_id: requestId });
         sawToolUse = true;
       }
@@ -12319,9 +12357,13 @@ async function streamOpenAIChatAsAnthropicMessages(upstream, clientRes, requeste
     // simply start straight at the tool blocks.
     const orderedTools = [...toolStates.values()].sort((left, right) => left.seq - right.seq);
     for (const tool of orderedTools) {
+      const toolId = tool.id || `toolu_${randomUUID()}`;
+      if (tool.thoughtSignature) {
+        cacheThoughtSignature(toolId, tool.thoughtSignature);
+      }
       const block = openBlock("tool_use", {
         type: "tool_use",
-        id: tool.id || `toolu_${randomUUID()}`,
+        id: toolId,
         name: tool.name || "tool",
         input: {},
       });
