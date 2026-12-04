@@ -355,6 +355,59 @@ test("legacy save behavior remains unchanged when api_keys is absent", () => {
   }
 });
 
+test("save preserves and trims custom labels for single and multi-key endpoints", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "gateway-key-labels-"));
+  const configPath = path.join(root, "gateway.config.json");
+  const secretsPath = path.join(root, "gateway.secrets.json");
+  try {
+    const first = saveGatewayState({
+      configPath,
+      secretsPath,
+      config: {
+        clients: {
+          desktop: {
+            endpoints: [
+              {
+                id: "ep_single",
+                name: "Single",
+                api_key: "sk-single",
+                api_key_label: "  主账号  ",
+              },
+              {
+                id: "ep_multi",
+                name: "Multi",
+                api_key_label: "stale-single-label",
+                api_keys: [
+                  { id: "cred_a", label: "  生产主 Key  " },
+                  { id: "cred_b", label: "   " },
+                ],
+                api_key_values: { cred_a: "sk-a", cred_b: "sk-b" },
+              },
+            ],
+          },
+        },
+      },
+    });
+    const [single, multi] = first.config.clients.desktop.endpoints;
+    assert.equal(single.api_key_label, "主账号");
+    assert.equal("api_key_label" in multi, false);
+    assert.deepEqual(multi.api_keys, [
+      { id: "cred_a", label: "生产主 Key" },
+      { id: "cred_b" },
+    ]);
+
+    single.api_key_label = "   ";
+    const cleared = saveGatewayState({
+      configPath,
+      secretsPath,
+      config: first.config,
+    });
+    assert.equal("api_key_label" in cleared.config.clients.desktop.endpoints[0], false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("validation accepts legacy endpoints without api_keys", () => {
   const issues = validateGatewayConfig({
     clients: { desktop: { endpoints: [{ id: "ep_legacy", name: "Legacy" }] } },

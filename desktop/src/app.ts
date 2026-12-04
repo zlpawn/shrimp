@@ -17,8 +17,10 @@ import {
     clearCredentialPreviews,
     clearLegacyCredentialMark,
     loadCredentialPreviews,
+    normalizeEndpointKeyLabels,
     removeCredential,
     renderEndpointKeyEditor,
+    setCredentialLabel,
     setCredentialValue,
     setKeyStrategy,
 } from "./modules/multi-key-editor";
@@ -4007,9 +4009,23 @@ function createEndpointSummaryHTML(client, index, ep) {
                     ${ep.is_default ? '<span class="badge badge-default">默认</span>' : ''}
                     ${isDisabled ? '<span class="badge" style="background: var(--input-bg); color: var(--text-secondary);">已禁用</span>' : ''}
                     ${(isWebSearch || (isMedia ? !isMediaSubscription : (ep.type !== 'antigravity' && ep.type !== 'codex-subscription' && ep.type !== 'ofm')))
-                        ? (ep.has_api_key
-                            ? '<span class="badge badge-key-configured" title="已配置密钥"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.778-7.778zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>已配置</span>'
-                            : '<span class="badge badge-key-missing" title="未配置密钥"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.778-7.778zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>未配置</span>')
+                        ? (() => {
+                            if (!ep.has_api_key) {
+                                return '<span class="badge badge-key-missing" title="未配置密钥"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.778-7.778zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>未配置</span>';
+                            }
+                            const keyLabels = ep.api_keys?.length
+                                ? ep.api_keys.map(item => String(item?.label || '').trim()).filter(Boolean)
+                                : (ep.api_key_label ? [String(ep.api_key_label).trim()] : []);
+                            const keyTitle = keyLabels.length
+                                ? `已配置密钥：${keyLabels.join('、')}`
+                                : '已配置密钥';
+                            const keyText = !ep.api_keys?.length && keyLabels.length === 1
+                                ? `已配置 · ${keyLabels[0]}`
+                                : (ep.api_keys?.length > 1
+                                    ? `已配置 (${ep.api_keys.length} 密钥)`
+                                    : '已配置');
+                            return `<span class="badge badge-key-configured" title="${escapeHtml(keyTitle)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.778-7.778zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg><span class="badge-key-text">${escapeHtml(keyText)}</span></span>`;
+                        })()
                         : ''}
                 </div>
                 <div class="node-card-row">
@@ -7921,6 +7937,17 @@ window.updateEndpoint = function(client, index, field, value) {
         const title = document.querySelector('.detail-title');
         if (title) title.textContent = value || `节点 ${index + 1}`;
     }
+    if (field === 'api_key_label') {
+        if (value) endpoint.api_key_label = value;
+        else delete endpoint.api_key_label;
+        const row = document.querySelector(`#ep-${client}-${index} .single-key-row`) || document.querySelector('.single-key-row');
+        const preview = row?.querySelector('.single-key-preview');
+        if (preview) {
+            preview.setAttribute('title', String(value || endpoint.id || ''));
+        }
+        updateSelectedDraftIndicators();
+        return;
+    }
     if (field === 'api_key') {
         const row = document.querySelector(`#ep-${client}-${index} .single-key-row`) || document.querySelector('.single-key-row');
         const preview = row?.querySelector('.single-key-preview');
@@ -9038,6 +9065,9 @@ window.addApiKey = function(client, index) {
         const input = document.getElementById(`api-key-${client}-${index}`);
         const value = String(input?.value || '');
         if (value) endpoint.api_key = value;
+        const labelInput = document.getElementById(`api-key-label-${client}-${index}`);
+        const labelValue = String(labelInput?.value || '').trim();
+        if (labelValue) endpoint.api_key_label = labelValue;
     }
     addCredential(endpoint);
     clearCredentialPreviews(endpoint.id);
@@ -9063,6 +9093,19 @@ window.updateApiKey = function(client, index, credentialId, value) {
     if (preview) {
         preview.textContent = hasVal ? '待保存' : '****';
         preview.classList.toggle('is-configured', hasVal);
+    }
+    updateSelectedDraftIndicators();
+}
+
+window.updateApiKeyLabel = function(client, index, credentialId, value) {
+    const endpoint = config.clients?.[client]?.endpoints?.[index];
+    if (!endpoint) return;
+    setCredentialLabel(endpoint, credentialId, value);
+    const labelInput = document.getElementById(`api-key-label-${client}-${index}-${credentialId}`);
+    const row = labelInput?.closest('.multi-key-row');
+    const preview = row?.querySelector('.multi-key-preview');
+    if (preview) {
+        preview.setAttribute('title', String(value || credentialId));
     }
     updateSelectedDraftIndicators();
 }
@@ -9396,6 +9439,12 @@ window.saveNode = async function(client, index) {
         if (singleKeyInput && singleKeyInput.value) {
             endpoint.api_key = singleKeyInput.value;
         }
+        const singleKeyLabelInput = card.querySelector(`#api-key-label-${client}-${index}`) as HTMLInputElement | null;
+        if (singleKeyLabelInput) {
+            const trimmedLabel = singleKeyLabelInput.value.trim();
+            if (trimmedLabel) endpoint.api_key_label = trimmedLabel;
+            else delete endpoint.api_key_label;
+        }
 
         const urlInput = card.querySelector('input.mono[placeholder*="openai.com"]') as HTMLInputElement | null;
         if (urlInput && urlInput.value) {
@@ -9504,6 +9553,11 @@ window.saveConfig = async function(options = {}) {
             workingBeforeSave,
             options,
         );
+        for (const clientItem of Object.values(saveConfigPayload.clients || {})) {
+            for (const endpoint of (clientItem as any).endpoints || []) {
+                normalizeEndpointKeyLabels(endpoint);
+            }
+        }
         pruneClaudeCodeModelSlots(saveConfigPayload);
         const res = await fetch('/v1/config/save', {
             method: 'POST',

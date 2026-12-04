@@ -26,6 +26,7 @@ export interface Endpoint {
   type: string;
   base_url: string;
   api_key?: string;
+  api_key_label?: string;
   models: string[];
   model_mapping?: Record<string, string>;
   is_default?: boolean;

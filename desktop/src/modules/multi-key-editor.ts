@@ -4,6 +4,7 @@ import type { Endpoint, KeyStrategy } from "../core/types";
 
 interface CredentialPreview {
   id: string;
+  label?: string;
   configured: boolean;
   preview: string;
 }
@@ -34,7 +35,11 @@ export function addCredential(endpoint: Endpoint): string {
   endpoint.api_keys ||= [];
   if (endpoint.api_keys.length === 0) {
     const firstId = `cred_${crypto.randomUUID()}`;
-    endpoint.api_keys.push({ id: firstId });
+    const currentLabel = String(endpoint.api_key_label || "").trim();
+    endpoint.api_keys.push(
+      currentLabel ? { id: firstId, label: currentLabel } : { id: firstId },
+    );
+    delete endpoint.api_key_label;
     endpoint.key_strategy = "failover";
     if (endpoint.has_api_key) {
       pendingLegacyCredentialIds.set(endpoint, firstId);
@@ -79,6 +84,35 @@ export function setCredentialValue(
 ): void {
   endpoint.api_key_values ||= {};
   endpoint.api_key_values[credentialId] = value;
+}
+
+export function setCredentialLabel(
+  endpoint: Endpoint,
+  credentialId: string,
+  label: string,
+): void {
+  const credential = endpoint.api_keys?.find((item) => item.id === credentialId);
+  if (!credential) return;
+  if (label) {
+    credential.label = label;
+  } else {
+    delete credential.label;
+  }
+}
+
+export function normalizeEndpointKeyLabels(endpoint: Endpoint): void {
+  if (endpoint.api_keys?.length) {
+    for (const credential of endpoint.api_keys) {
+      const trimmed = String(credential.label || "").trim();
+      if (trimmed) credential.label = trimmed;
+      else delete credential.label;
+    }
+    delete endpoint.api_key_label;
+    return;
+  }
+  const singleLabel = String(endpoint.api_key_label || "").trim();
+  if (singleLabel) endpoint.api_key_label = singleLabel;
+  else delete endpoint.api_key_label;
 }
 
 export function setKeyStrategy(
@@ -168,7 +202,8 @@ function singleKeyEditor(
         ${addButton}
       </div>
       <div class="single-key-row">
-        <span class="multi-key-preview single-key-preview ${preview.configured ? "is-configured" : ""}">${escapeHtml(preview.preview || "****")}</span>
+        <span class="multi-key-preview single-key-preview ${preview.configured ? "is-configured" : ""}" title="${escapeHtml(String(endpoint.api_key_label || endpoint.id || ""))}">${escapeHtml(preview.preview || "****")}</span>
+        <input class="key-label-input" type="text" id="api-key-label-${escapeHtml(client)}-${index}" value="${escapeHtml(String(endpoint.api_key_label || ""))}" placeholder="密钥名称（可选）" aria-label="密钥名称" oninput="updateEndpoint('${escapeHtml(client)}', ${index}, 'api_key_label', this.value)" onchange="updateEndpoint('${escapeHtml(client)}', ${index}, 'api_key_label', this.value)">
         <div class="password-input-wrapper">
           <input class="mono" type="password" id="api-key-${escapeHtml(client)}-${index}" value="${escapeHtml(String(endpoint.api_key || ""))}" placeholder="${escapeHtml(placeholder)}" oninput="updateEndpoint('${escapeHtml(client)}', ${index}, 'api_key', this.value)" onchange="updateEndpoint('${escapeHtml(client)}', ${index}, 'api_key', this.value)">
           <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('${escapeHtml(client)}', ${index}, 'api-key-${escapeHtml(client)}-${index}')" title="${preview.configured ? "查看已保存密钥" : "显示/隐藏密钥"}">
@@ -278,9 +313,11 @@ export function renderEndpointKeyEditor(
               ? "首次保存完成后可删除此密钥"
               : "删除密钥";
           const inputId = `api-key-${client}-${index}-${credential.id}`;
+          const labelInputId = `api-key-label-${client}-${index}-${credential.id}`;
           return `
             <div class="multi-key-row">
-              <span class="multi-key-preview ${preview.configured ? "is-configured" : ""}" title="${escapeHtml(credential.id)}">${escapeHtml(preview.preview || "****")}</span>
+              <span class="multi-key-preview ${preview.configured ? "is-configured" : ""}" title="${escapeHtml(String(credential.label || credential.id))}">${escapeHtml(preview.preview || "****")}</span>
+              <input class="key-label-input" type="text" id="${escapeHtml(labelInputId)}" value="${escapeHtml(String(credential.label || ""))}" placeholder="密钥名称（可选）" aria-label="密钥名称" oninput="updateApiKeyLabel('${escapeHtml(client)}', ${index}, '${escapeHtml(credential.id)}', this.value)" onchange="updateApiKeyLabel('${escapeHtml(client)}', ${index}, '${escapeHtml(credential.id)}', this.value)">
               <input class="mono multi-key-input" type="password" id="${escapeHtml(inputId)}" value="${escapeHtml(endpoint.api_key_values?.[credential.id] || "")}" placeholder="${preview.configured ? KEEP_EXISTING_KEY_PLACEHOLDER : "输入 API Key"}" oninput="updateApiKey('${escapeHtml(client)}', ${index}, '${escapeHtml(credential.id)}', this.value)" onchange="updateApiKey('${escapeHtml(client)}', ${index}, '${escapeHtml(credential.id)}', this.value)">
               <button type="button" class="multi-key-action" onclick="toggleMultiKeyVisibility('${escapeHtml(client)}', ${index}, '${escapeHtml(credential.id)}', '${escapeHtml(inputId)}')" title="${preview.configured ? "查看已保存密钥" : "显示/隐藏密钥"}" aria-label="${preview.configured ? "查看已保存密钥" : "显示或隐藏密钥"}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>

@@ -207,3 +207,127 @@ test("public config reports multi-key status but contains no secret values", asy
   assert.deepEqual(endpoint.api_keys, [{ id: "cred_a" }, { id: "cred_b" }]);
   assert.equal(JSON.stringify(payload).includes("sk-a-example-AAA"), false);
 });
+
+test("public config and secret preview expose custom labels for single and multi-key endpoints", async (t) => {
+  const port = await reservePort();
+  const tempDir = await mkdtemp(path.join(tmpdir(), "gateway-secret-labels-"));
+  const configPath = path.join(tempDir, "gateway.config.json");
+  const secretsPath = path.join(tempDir, "gateway.secrets.json");
+
+  await writeFile(configPath, JSON.stringify({
+    server: { host: "127.0.0.1", port },
+    clients: {
+      code: { endpoints: [] },
+      codex: { endpoints: [] },
+      deeptutor: { endpoints: [] },
+      desktop: {
+        endpoints: [
+          {
+            id: "ep_single_labeled",
+            name: "Single Labeled",
+            type: "anthropic",
+            base_url: "https://example.invalid",
+            api_key_label: "个人主力",
+            models: [],
+          },
+          {
+            id: "ep_multi_labeled",
+            name: "Multi Labeled",
+            type: "anthropic",
+            base_url: "https://example.invalid",
+            models: [],
+            api_keys: [
+              { id: "cred_a", label: "主号" },
+              { id: "cred_b" },
+            ],
+            key_strategy: "failover",
+          },
+        ],
+      },
+    },
+  }));
+  await writeFile(secretsPath, JSON.stringify({
+    api_keys: {
+      ep_single_labeled: "sk-single-labeled",
+      "ep_multi_labeled::cred_a": "sk-a-example-AAA",
+      "ep_multi_labeled::cred_b": "sk-b-example-BBB",
+    },
+  }));
+
+  const child = spawn(process.execPath, ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      GATEWAY_CONFIG_FILE: configPath,
+      GATEWAY_SECRETS_FILE: secretsPath,
+      GATEWAY_PORT: String(port),
+      GATEWAY_NO_OPEN: "1",
+      CLAUDE_3P_SYNC_DISABLED: "1",
+      CLAUDE_CODE_SYNC_DISABLED: "1",
+      CODEX_WRITE_MODEL_CATALOG_DISABLED: "1",
+      CODEX_MODELS_LIVE_DISABLED: "1",
+      LOG_FILE: path.join(tempDir, "gateway.log"),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  t.after(async () => {
+    if (child.exitCode == null) {
+      const exited = once(child, "exit");
+      child.kill();
+      await exited;
+    }
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  await waitForHealth(port, child);
+  const base = `http://127.0.0.1:${port}`;
+  const configRes = await fetch(`${base}/v1/config`, {
+    headers: { "sec-fetch-site": "same-origin" },
+  });
+  const configPayload = await configRes.json();
+  const singleEp = configPayload.clients.desktop.endpoints.find(
+    (item) => item.id === "ep_single_labeled",
+  );
+  const multiEp = configPayload.clients.desktop.endpoints.find(
+    (item) => item.id === "ep_multi_labeled",
+  );
+
+  assert.equal(singleEp.api_key_label, "个人主力");
+  assert.deepEqual(multiEp.api_keys, [
+    { id: "cred_a", label: "主号" },
+    { id: "cred_b" },
+  ]);
+
+  const singlePreviewRes = await fetch(
+    `${base}/v1/config/secret-preview?id=ep_single_labeled`,
+    {
+      headers: {
+        "sec-fetch-site": "same-origin",
+        "x-gateway-secret-intent": "reveal",
+      },
+    },
+  );
+  assert.deepEqual((await singlePreviewRes.json()).single, {
+    label: "个人主力",
+    configured: true,
+    preview: "sk-s...led",
+  });
+
+  const multiPreviewRes = await fetch(
+    `${base}/v1/config/secret-preview?id=ep_multi_labeled`,
+    {
+      headers: {
+        "sec-fetch-site": "same-origin",
+        "x-gateway-secret-intent": "reveal",
+      },
+    },
+  );
+  assert.deepEqual(await multiPreviewRes.json(), {
+    credentials: [
+      { id: "cred_a", label: "主号", configured: true, preview: "sk-a...AAA" },
+      { id: "cred_b", configured: true, preview: "sk-b...BBB" },
+    ],
+  });
+});

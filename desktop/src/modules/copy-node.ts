@@ -86,14 +86,23 @@ export function buildEndpointCopyDraft(
   if (sourceEndpoint.api_keys?.length) {
     draft.api_keys = [];
     draft.api_key_values = {};
+    delete draft.api_key_label;
     for (const sourceCredential of sourceEndpoint.api_keys) {
       const credentialId = credentialIdFactory();
-      draft.api_keys.push({ id: credentialId });
+      const label = String(sourceCredential.label || "").trim();
+      draft.api_keys.push(
+        label ? { id: credentialId, label } : { id: credentialId },
+      );
       const apiKey = revealedSecrets.credentials?.[sourceCredential.id];
       if (apiKey) draft.api_key_values[credentialId] = apiKey;
     }
-  } else if (revealedSecrets.single) {
-    draft.api_key = revealedSecrets.single;
+  } else {
+    const singleLabel = String(sourceEndpoint.api_key_label || "").trim();
+    if (singleLabel) draft.api_key_label = singleLabel;
+    else delete draft.api_key_label;
+    if (revealedSecrets.single) {
+      draft.api_key = revealedSecrets.single;
+    }
   }
 
   return draft;

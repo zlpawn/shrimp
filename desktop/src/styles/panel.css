@@ -1108,6 +1108,13 @@ body {
     background: rgba(48, 164, 108, 0.12);
 }
 
+.badge-key-text {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .badge-key-missing {
     color: var(--danger);
     border-color: rgba(239, 68, 68, 0.35);
@@ -1182,7 +1189,7 @@ body {
 
 .single-key-row {
     display: grid;
-    grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(76px, auto) minmax(120px, 168px) minmax(0, 1fr);
     align-items: center;
     gap: 8px;
 }
@@ -1197,9 +1204,13 @@ body {
 
 .multi-key-row {
     display: grid;
-    grid-template-columns: minmax(76px, auto) minmax(0, 1fr) 32px 32px;
+    grid-template-columns: minmax(76px, auto) minmax(120px, 168px) minmax(0, 1fr) 32px 32px;
     align-items: center;
     gap: 8px;
+}
+
+.key-label-input {
+    min-width: 0;
 }
 
 .multi-key-preview {
@@ -1276,7 +1287,8 @@ body {
         grid-template-columns: 1fr;
     }
 
-    .multi-key-preview {
+    .multi-key-preview,
+    .key-label-input {
         grid-column: 1 / -1;
         max-width: none;
     }

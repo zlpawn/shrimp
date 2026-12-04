@@ -3114,6 +3114,7 @@ if (reqPath === "/v1/config/secret-preview" && req.method === "GET") {
       const stored = String(values[endpointId] || "");
       sendPrivateJson(res, 200, {
         single: {
+          ...(endpoint.api_key_label ? { label: endpoint.api_key_label } : {}),
           configured: Boolean(stored),
           preview: maskApiKey(resolveStoredSecret(stored)),
         },
@@ -3128,6 +3129,7 @@ if (reqPath === "/v1/config/secret-preview" && req.method === "GET") {
       );
       return {
         id: credential.id,
+        ...(credential.label ? { label: credential.label } : {}),
         configured: Boolean(stored),
         preview: maskApiKey(resolveStoredSecret(stored)),
       };
@@ -9334,6 +9336,7 @@ function publicGatewayConfig() {
       if (endpoint.api_keys) {
         endpoint.api_keys = endpoint.api_keys.map((credential) => ({
           id: credential.id,
+          ...(credential.label ? { label: credential.label } : {}),
         }));
       }
       delete endpoint.api_key;
