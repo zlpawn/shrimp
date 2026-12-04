@@ -142,6 +142,7 @@ node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in bo
 | `--res`, `--resolution`| - | 视频清晰度：`720p` 或 `360p` | `720p` |
 | `--count` | `-n` | 单次生成批次（默认 `1`，最省点数） | `1` |
 | `--mode` | `-m` | 生成模式：`video`（15 秒视频，60 点）或 `image`（定妆图，**0 点**） | `video` |
+| `--with-characters` | `--ref-characters` | 生成视频/图片前挂载已有角色资产（逗号分隔，首片段也可直接锁定人脸） | - |
 | `--character-generate` | - | 一步原生创建角色并生成人像（走 `/character`，需配合 `--prompt`，**0 点**） | `false` |
 | `--character` | - | 角色导入/命名：配合 `--character-generate` 指定角色名，或单独使用导入已有定妆图（**0 点**） | - |
 | `--personality` | - | 配合 `--character`：角色行为举止/人设描述 | - |
@@ -197,9 +198,9 @@ node <skillDir>/scripts/cli.mjs --characters "银渐层公猫:Cat standing in bo
 
 1. **点击侧栏"场景"不改变 URL**，只是同路由内切换视图；不能用 `location.href` 判断当前模块。
 2. **角色模块产出的是图片（Nano Banana 2.1），不是视频**；官方文案明确它用于"制作风格一致的视频"。
-3. 需要**跨镜头角色一致性**（如两只固定的猫打完整场戏）时，正确路径是先建角色资产 →
-   先用 `--scene-clips` 或 `--mode video` 建立第 1 个片段 → 再用 `--scene-generate --scene-characters "银渐层公猫,奶牛猫" --prompt "..."` 走「延续镜头」逐片段生成。
-4. **0 片段空场景下提示框为只读**：新建空场景时必须先有至少 1 个起始片段，才能解锁场景内提示词编辑与角色挂载生成。
+3. 需要**跨镜头角色一致性**（如固定角色贯穿全片）时，正确路径是先建角色资产 →
+   用 `--mode video --with-characters "银渐层公猫,奶牛猫" --prompt "..."` **第 1 个片段就能直接挂角色生成** → 拖入场景后，再用 `--scene-generate --scene-characters "银渐层公猫,奶牛猫" --prompt "..."` 走「延续镜头」逐片段生成。
+4. **0 片段空场景下提示框为只读**：新建空场景时必须先有至少 1 个起始片段，才能解锁场景内提示词编辑与「延续镜头」；因此首片段建议直接带 `--with-characters` 在项目页生成好再加入场景。
 
 ---
 
