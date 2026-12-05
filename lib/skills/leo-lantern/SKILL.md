@@ -208,6 +208,9 @@ leo-lantern end-task
 
 | 平台 | 脚本路径 | 核心能力 | 详细文档 |
 | :--- | :--- | :--- | :--- |
+| AI 前沿联合哨兵 (总控) | `recipes/sentinels/ai-agent-sentinel.mjs` | 串行联合 X + GitHub + LINUX DO（前沿快讯/开发调优），聚合去重并落盘 | `recipes/sentinels/README.md` |
+| AI 羊毛联合哨兵 (总控) | `recipes/sentinels/ai-promo-sentinel.mjs` | 串行联合 X + LINUX DO（福利羊毛），聚合去重并落盘 | `recipes/sentinels/README.md` |
+| LINUX DO 原子哨兵 | `recipes/sentinels/linuxdo-sentinel.mjs` | 独立巡检 LINUX DO 前沿快讯/开发调优 (`--mode tech`) 或福利羊毛 (`--mode promo`) | `recipes/sentinels/README.md` |
 | X (Twitter) 羊毛巡检 (哨兵) | `recipes/sentinels/x-promo-sentinel.mjs` | X 平台主流大模型双轨优惠、免费额度与官方放粮自动化巡检、增量去重与落盘 | [x-promo-sentinel.md](references/recipes/sentinels/x-promo-sentinel.md) |
 | X (Twitter) 素材采集 | `recipes/x-source.mjs` | 关注流/搜索/用户推文抓取，`name=orig` 原图、`gallery-dl` / `yt-dlp` 视频本地化 | [x-source.md](references/recipes/x-source.md) |
 | LINUX DO | `recipes/linuxdo-source.mjs` | 过 Cloudflare 5秒盾，提取楼主原文 Markdown、高赞回复与 `/original/` 原图 | [linuxdo-source.md](references/recipes/linuxdo-source.md) |

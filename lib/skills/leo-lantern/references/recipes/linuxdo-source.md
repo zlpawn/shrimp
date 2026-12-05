@@ -6,9 +6,12 @@
 
 | 参数名 | 简写 | 类型 | 必填 | 默认值 | 功能说明 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `--channel` | `-c` | string | 否 | `news` | 抓取板块：`news`（前沿快讯）、`hot`（热门话题）、`top`（全站精华/高赞）、`latest`（最新发布）。 |
+| `--channel` | `-c` | string | 否 | `news` | 抓取板块：`news`（前沿快讯）、`develop`（开发调优）、`welfare`（福利羊毛）、`hot`（热门话题）、`top`（全站精华/高赞）、`latest`（最新发布）。 |
+| `--sort` | `-s` | string | 否 | 板块默认 | 板块排序：`latest`（最新）、`hot`（热门）、`top`（精华）。`news` 默认 `hot`，`develop`/`welfare` 默认 `latest`。 |
 | `--query` | `-q` | string | 条件必填 | `""` | 站内搜索检索词（提供时自动走站内搜索流）。 |
 | `--limit` | `-n` | number | 否 | `5` | 抓取帖子数量上限。 |
+| `--archive` | `-a` | string | 否 | `""` | 历史对比档案路径；扫描列表后预先过滤已收录的主题 ID，避免重复点开旧帖。 |
+| `--exclude-ids` | - | string | 否 | `""` | 逗号分隔的要跳过的主题 ID 列表。 |
 | `--out` | `-o` | string | 否 | 记忆路径 | 本地存储目录。**无硬编码路径**，指定后自动持久化到 `~/.shrimp/skills/leo-lantern/linuxdo-source-config.json` 供后续复用。 |
 | `--set-out` | - | string | 否 | - | 单独持久化设置默认输出目录并退出。 |
 | `--get-out` | - | flag | 否 | - | 查看当前配置的持久化输出目录。 |
