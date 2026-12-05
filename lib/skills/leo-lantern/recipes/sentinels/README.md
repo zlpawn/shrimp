@@ -7,11 +7,16 @@
 ```text
 leo-lantern/
 ├── scripts/cli/                     # 1. 最底层：CDP 原生浏览器原子操作 (goto, click, eval, cookies...)
-├── recipes/                         # 2. 中间层：通用平台事实采集与发布配方 (x-source, github-source, bilibili...)
+├── recipes/                         # 2. 中间层：通用平台事实采集与发布配方 (x-source, linuxdo-source, github-source...)
 └── recipes/sentinels/               # 3. 顶层：垂直业务巡检哨兵体系 (Sentinels)
     ├── lib/
-    │   └── sentinel-base.mjs        # 哨兵通用基底（状态对比、跨轨去重、静默控制、标准产物）
-    ├── x-promo-sentinel.mjs         # 实例：大模型 AI 羊毛与官方促销双轨哨兵
+    │   ├── sentinel-base.mjs        # 原子哨兵通用基底（状态对比、跨轨去重、静默控制、标准产物）
+    │   └── orchestrator-base.mjs    # 顶层编排器基底（串行调度多原子哨兵、防抢窗口、故障隔离、聚合落盘）
+    ├── x-promo-sentinel.mjs         # 原子哨兵：X AI 羊毛与官方促销
+    ├── x-agent-sentinel.mjs         # 原子哨兵：X + GitHub 前沿 AI 工具与新模型
+    ├── linuxdo-sentinel.mjs         # 原子哨兵：LINUX DO（tech: news+develop / promo: welfare）
+    ├── ai-agent-sentinel.mjs        # 顶层编排：前沿 AI 资讯联合哨兵 (x-agent + linuxdo tech)
+    ├── ai-promo-sentinel.mjs        # 顶层编排：AI 福利羊毛联合哨兵 (x-promo + linuxdo promo)
     └── README.md                    # 本开发与扩展规范
 ```
 
@@ -84,3 +89,14 @@ runSentinel({
 | `--skip-media` | - | `true` | 是否跳过大文件多媒体下载以提升巡检速度 |
 | `--json` | - | `false` | 终端是否仅输出结构化 JSON 元数据 |
 | `--type` | `-t` | `latest` | 搜索流模式（`latest` 或 `top`） |
+
+---
+
+## 下游 Agent 质量把关原则（必读）
+
+哨兵脚本层只做「多源事实抓取 + 存量 ID/URL 去重」，不替代语义真伪判断。下游 Agent 在消费 `帖子事实.json` 准备归档时，必须遵守：
+
+1. **拒绝无出处传闻**：无官方链接、无明确入口或无完整可复现路径的“网传/听说”线索一律剔除，不以「待核验」入库。
+2. **高价值/大额福利先核实后入库**：涉及官方大额折扣、限时白嫖等异常福利，先检索官方定价/公告或平台页面交叉验证真伪。
+3. **严格拦截噪音与高危信息**：剔除钓鱼引流、号商代充、商业硬广、机场分享、一次性失效共享 Key 及非目标领域水贴；全部候选均未过审时严格保持静默。
+4. **AI 羊毛专项细则**：详见 [x-promo-sentinel.md](../../references/recipes/sentinels/x-promo-sentinel.md)。
