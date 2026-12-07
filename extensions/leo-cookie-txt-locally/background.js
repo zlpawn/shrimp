@@ -741,21 +741,33 @@ async function executeDocumentTargetTask(type, params = {}) {
         // Re-read viewport coordinates after bringing tab to front (e.g. debugger bar or scroll adjustment)
         let clickPt = pt;
         if (clickToken) {
+          // Hidden tabs (e.g. the dedicated Agent window sitting behind the user's window)
+          // never fire requestAnimationFrame, which used to hang this step until the CLI's
+          // 25s command timeout. Race each frame wait against a short timer and bound the
+          // whole script so the click always proceeds.
           const readStablePoint = async () => {
-            const res = await chrome.scripting.executeScript({
-              target: { tabId },
-              world: "ISOLATED",
-              func: (token) => new Promise((resolve) => {
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                  const el = document.querySelector(`[data-lantern-click-token="${token}"]`);
-                  if (!el) return resolve(null);
-                  el.scrollIntoView?.({ block: "center", inline: "center", behavior: "instant" });
-                  const r = el.getBoundingClientRect();
-                  resolve({ x: Math.round(r.left + Math.max(1, r.width / 2)), y: Math.round(r.top + Math.max(1, r.height / 2)) });
-                }));
+            const res = await withTimeout(
+              chrome.scripting.executeScript({
+                target: { tabId },
+                world: "ISOLATED",
+                func: (token) => new Promise((resolve) => {
+                  const nextFrame = () => new Promise((done) => {
+                    const timer = setTimeout(done, 120);
+                    requestAnimationFrame(() => { clearTimeout(timer); done(); });
+                  });
+                  nextFrame().then(nextFrame).then(() => {
+                    const el = document.querySelector(`[data-lantern-click-token="${token}"]`);
+                    if (!el) return resolve(null);
+                    el.scrollIntoView?.({ block: "center", inline: "center", behavior: "instant" });
+                    const r = el.getBoundingClientRect();
+                    resolve({ x: Math.round(r.left + Math.max(1, r.width / 2)), y: Math.round(r.top + Math.max(1, r.height / 2)) });
+                  });
+                }),
+                args: [clickToken],
               }),
-              args: [clickToken],
-            }).catch(() => null);
+              1500,
+              "Stable click point read timed out"
+            ).catch(() => null);
             return res?.[0]?.result || null;
           };
           let p1 = await readStablePoint();
