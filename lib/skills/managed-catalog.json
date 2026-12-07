@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T15:55:00.000Z",
+  "updatedAt": "2026-12-05T03:20:00.000Z",
   "skills": [
     {
       "id": "leo-fooocus-imagine",
@@ -161,6 +161,27 @@
         "skill",
         "模型",
         "思考档位"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-social-cli",
+      "name": "leo-social-cli",
+      "title": "Leo Social CLI",
+      "summary": "安装与更新内容平台官方 CLI，并读取该 CLI 自带的官方 skill 执行。当前接入抖音开放平台 douyin-open-cli。",
+      "category": "automation",
+      "categoryLabel": "自动化与扩展",
+      "icon": "📣",
+      "featured": false,
+      "tags": [
+        "douyin",
+        "douyin-open-cli",
+        "cli",
+        "skill",
+        "抖音",
+        "官方CLI"
       ],
       "requiresDaemon": false,
       "promoted": true,
