@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "mcp>=1.2.0",
+#     "mcp>=1.24,<2",
 #     "httpx>=0.27.0",
 #     "socksio>=1.0.0",
 #     "pillow>=10.0.0",
@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import contextlib
 import hashlib
 import json
 import mimetypes
@@ -68,7 +69,20 @@ except ImportError:
     MCP_AVAILABLE = False
 
 DEFAULT_MCP_URL = "http://localhost:1241/mcp"
+
 _VALID_PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9-]+$")
+
+
+@contextlib.asynccontextmanager
+async def _open_mcp(url: str, headers: dict):
+    """Open an MCP streamable-HTTP session; mcp>=1.24 takes auth headers via http_client.
+
+    trust_env=False keeps local ArcReel traffic off system proxies, like the other clients here.
+    """
+    timeout = httpx.Timeout(30.0, read=300.0)
+    async with httpx.AsyncClient(headers=headers, timeout=timeout, trust_env=False) as http_client:
+        async with streamable_http_client(url, http_client=http_client) as streams:
+            yield streams[0], streams[1]
 
 
 def _router_home() -> Path:
@@ -344,7 +358,7 @@ async def list_mcp_tools(url: str, api_key: str | None, format_mode: str = "json
 
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        async with streamable_http_client(url, headers=headers) as (read_stream, write_stream):
+        async with _open_mcp(url, headers) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:
                 await session.initialize()
                 tools_res = await session.list_tools()
@@ -429,7 +443,7 @@ async def call_mcp_tool(
 
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        async with streamable_http_client(url, headers=headers) as (read_stream, write_stream):
+        async with _open_mcp(url, headers) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:
                 await session.initialize()
                 res: CallToolResult = await session.call_tool(tool_name, args_copy)
@@ -685,7 +699,7 @@ async def run_pipeline(
     )
 
     try:
-        async with streamable_http_client(url, headers=headers) as (read_stream, write_stream):
+        async with _open_mcp(url, headers) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:
                 await session.initialize()
 
@@ -833,7 +847,7 @@ async def run_export_command(
     project_id = slugify_project_name(raw_project)
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        async with streamable_http_client(url, headers=headers) as (read_stream, write_stream):
+        async with _open_mcp(url, headers) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:
                 await session.initialize()
                 exported = await ensure_timeline_and_export(
