@@ -1,0 +1,13 @@
+{
+  "name": "leo-fe-transcoder",
+  "version": "0.1.0",
+  "description": "面向 Java 后端工程师的前端认知破壁与全栈面试教练技能",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  }
+}

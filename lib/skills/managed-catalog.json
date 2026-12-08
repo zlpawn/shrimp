@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-05T03:20:00.000Z",
+  "updatedAt": "2026-12-08T15:02:25.760Z",
   "skills": [
     {
       "id": "leo-fooocus-imagine",
@@ -567,6 +567,28 @@
         "transcoder",
         "llm",
         "mental-model"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
+    },
+    {
+      "id": "leo-fe-transcoder",
+      "name": "leo-fe-transcoder",
+      "title": "Leo FE Transcoder (前端破壁与全栈面试)",
+      "summary": "面向 Java 后端工程师的前端认知破壁与全栈面试教练：读锁文件探测项目实际的技术栈与版本（React 16～19、Vue 2/3、webpack / Vite / Next.js），按版本查本地官方文档、联网查 MDN 等可信站点，在无头 Chrome 里按项目版本实测组件行为，用 Java 心智与学习者自己的后端代码转译；结合项目真实代码讲到能看懂、改得动，并从项目和学习记录现出面试题，搞懂后引导沉淀至 Obsidian 或 Craft。",
+      "category": "career",
+      "categoryLabel": "职业与成长",
+      "icon": "🧭",
+      "featured": true,
+      "tags": [
+        "frontend",
+        "react",
+        "vue",
+        "java",
+        "interview",
+        "fullstack",
+        "transcoder"
       ],
       "requiresDaemon": false,
       "promoted": true,
