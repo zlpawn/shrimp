@@ -5202,6 +5202,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
   // Official Anthropic / Grok keep their own tool semantics; only inject for
   // third-party configured providers on non-stream turns.
   const canUseGatewaySearch = Boolean(route.provider)
+    && !body.stream
     && route.kind !== "official"
     && route.provider?.type !== "grok"
     && !isCodexSubscriptionProvider(route.provider);
@@ -5500,9 +5501,9 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
 
   let upstream =
     route.provider?.type === "openai-chat" || route.provider?.type === "workbuddy" || route.provider?.type === "quick"
-      ? await fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", upstreamBody, clientReq)
+      ? await fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", upstreamBody, clientReq, signal)
       : route.provider
-        ? await fetchConfiguredAnthropic(route.provider, upstreamBody, clientReq)
+        ? await fetchConfiguredAnthropic(route.provider, upstreamBody, clientReq, signal)
         : route.kind === "official"
           ? await fetchOfficialAnthropic(upstreamBody, clientReq)
           : await fetchArkAnthropic(upstreamBody, clientReq);
@@ -5518,8 +5519,8 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
           ? anthropicMessagesToOpenAIChat(retryBody, route.model, { provider: route.provider })
           : { ...retryBody, model: route.model };
         return route.provider.type === "openai-chat" || route.provider.type === "workbuddy" || route.provider.type === "quick"
-          ? fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", converted, clientReq)
-          : fetchConfiguredAnthropic(route.provider, converted, clientReq);
+          ? fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", converted, clientReq, signal)
+          : fetchConfiguredAnthropic(route.provider, converted, clientReq, signal);
       },
     });
   }

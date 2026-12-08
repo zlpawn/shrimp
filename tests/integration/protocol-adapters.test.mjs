@@ -1410,3 +1410,109 @@ test("Claude Code round-trips Gemini OpenAI-chat thought_signature and injects v
     "sig_gemini_real_token_1",
   );
 });
+
+test("Anthropic streaming request keeps true SSE streaming when gateway web_search is configured", async (t) => {
+  const capturedBodies = [];
+  const mock = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => { raw += chunk; });
+    request.on("end", () => {
+      capturedBodies.push(JSON.parse(raw));
+      response.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      });
+      response.write(`data: ${JSON.stringify({
+        id: "chatcmpl_stream_keep",
+        object: "chat.completion.chunk",
+        choices: [{ index: 0, delta: { role: "assistant", content: "Hello " }, finish_reason: null }],
+      })}\n\n`);
+      response.write(`data: ${JSON.stringify({
+        id: "chatcmpl_stream_keep",
+        object: "chat.completion.chunk",
+        choices: [{ index: 0, delta: { content: "streaming!" }, finish_reason: "stop" }],
+      })}\n\n`);
+      response.write("data: [DONE]\n\n");
+      response.end();
+    });
+  });
+  const mockPort = await listen(mock);
+  t.after(() => mock.close());
+
+  const reservation = http.createServer();
+  const gatewayPort = await listen(reservation);
+  await new Promise((resolve) => reservation.close(resolve));
+
+  const tempDir = await mkdtemp(path.join(tmpdir(), "local-ai-gateway-anthropic-stream-websearch-"));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+  const configFile = path.join(tempDir, "gateway.config.json");
+  await writeFile(configFile, JSON.stringify({
+    server: { host: "127.0.0.1", port: gatewayPort },
+    clients: {
+      code: {
+        endpoints: [
+          {
+            id: "ep_od_mock",
+            name: "opendesign",
+            type: "openai-chat",
+            base_url: `http://127.0.0.1:${mockPort}/v1`,
+            auth: "bearer",
+            api_key: "env:MOCK_API_KEY",
+            models: [],
+            model_mapping: { "deepseek-v4.1-flash-od": "deepseek-v4.1-flash" },
+          },
+          {
+            id: "ep_tavily_mock",
+            name: "tavily-search",
+            purpose: "web_search",
+            provider: "tavily",
+            enabled: true,
+            is_default: true,
+          },
+        ],
+      },
+    },
+  }));
+
+  const gateway = spawn(process.execPath, ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      GATEWAY_CONFIG_FILE: configFile,
+      GATEWAY_NO_OPEN: "1",
+      GATEWAY_PORT: String(gatewayPort),
+      CLAUDE_3P_SYNC_DISABLED: "1",
+      MOCK_API_KEY: "test-key",
+      TAVILY_API_KEY: "tvly-test",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => {
+    if (gateway.exitCode == null) gateway.kill();
+  });
+  await waitForHealth(gatewayPort, gateway);
+
+  const response = await fetch(`http://127.0.0.1:${gatewayPort}/code/v1/messages`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer all",
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "deepseek-v4.1-flash-od",
+      max_tokens: 64,
+      stream: true,
+      messages: [{ role: "user", content: "Hi" }],
+    }),
+  });
+
+  assert.equal(response.status, 200);
+  const sseText = await response.text();
+  assert.equal(capturedBodies.length, 1);
+  assert.equal(capturedBodies[0].stream, true);
+  assert.match(sseText, /Hello /);
+  assert.match(sseText, /streaming!/);
+});
