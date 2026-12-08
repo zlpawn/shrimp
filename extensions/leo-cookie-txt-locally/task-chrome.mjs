@@ -1,3 +1,4 @@
+import { lanternError } from "./errors.mjs";
 import { reconcileTaskRelationships, resolveTaskTab } from "./task-target.mjs";
 
 const COLORS = ["blue", "green", "red", "yellow", "pink", "purple", "cyan", "orange"];
@@ -330,11 +331,25 @@ export async function ensureTaskGroup({
   return nextGroupId;
 }
 
-export async function moveTabToTaskGroup({ tabId, groupId, windowId, focus = false } = {}, api = chrome) {
+export async function moveTabToTaskGroup(
+  { tabId, groupId, windowId, focus = false, allowCrossWindow = false } = {},
+  api = chrome
+) {
   const tab = await api.tabs.get(tabId);
   if (!tab) throw new Error(`Claim target tab not found: ${tabId}`);
 
-  if (windowId != null && tab.windowId !== windowId) {
+  if (windowId != null && Number(tab.windowId) !== Number(windowId)) {
+    if (!allowCrossWindow) {
+      throw lanternError(
+        "tab_in_other_window",
+        `Refusing to move tab ${tabId} from window ${tab.windowId} into task window ${windowId}. Open the URL inside the task window with goto/new-tab instead, or pass --move-window to explicitly move this tab across windows.`,
+        {
+          tabId: Number(tabId),
+          tabWindowId: Number(tab.windowId),
+          taskWindowId: Number(windowId),
+        }
+      );
+    }
     await api.tabs.move(tabId, { windowId, index: -1 });
   }
 

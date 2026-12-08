@@ -31,7 +31,7 @@ description: 通过 leo-lantern CLI/服务实现 Chrome 浏览器远程调试 (C
    - 检查服务与扩展在线状态：`leo-lantern health` 或 `leo-lantern doctor`（若 `extensionOnline: false`，请在 `chrome://extensions` 确认已加载扩展并保持 Chrome 运行；更新扩展后可用 `leo-lantern ext-reload` 重载）。
 2. **任务生命周期与标签页管理（单专属窗口持久化复用，不干扰用户主窗口）**：
    - 开启/复用任务组：`leo-lantern start-task --title="中文任务名"`（默认在不干扰用户主窗口的前提下，新建并持久复用**同一个** AI 专属浏览器窗口；如需强制再开一个新窗口加 `--force-new-window`，同窗口执行加 `--same-window=true`）
-   - 查看/接管/关闭标签页：`leo-lantern tabs`、`leo-lantern claim --tabId=<tabId>`（显式接管已有标签页，慎用；`start-task` 开的 `about:blank` 占位页若未使用，会在接管或 `end-task` 时自动清理）、`leo-lantern close-tab <tabId>`
+   - 查看/接管/关闭标签页：`leo-lantern tabs`、`leo-lantern claim --tabId=<tabId>`（仅限接管**当前任务窗口内**的标签页，严禁抓取时抢占用户主窗口正在浏览的页面；底层默认拒绝跨窗口移动标签页并抛出 `tab_in_other_window`，确需用户明确授权跨窗口移动才可加 `--move-window`；`start-task` 开的 `about:blank` 占位页若未使用，会在接管或 `end-task` 时自动清理）、`leo-lantern close-tab <tabId>`
    - 导航/新标签/刷新：`leo-lantern goto "https://example.com"`、`leo-lantern new-tab "https://example.com"`（强制新开加 `--force`）、`leo-lantern reload`（跳过缓存加 `--bypass-cache`）
    - 结束任务：`leo-lantern end-task`（默认自动解散当前任务的中文分组标签，并仅关闭任务自建的 `createdTabIds` 页面；专属窗口无其他页面时保留 1 个干净的 `about:blank` 空白页保活，不误关用户原有页面；如需保留分组加 `--close-group=false`，保留页面加 `--close-tabs=false`，连专属窗口一起关闭加 `--close-window`）
 3. **页面感知与复杂交互（任意网页通用）**：

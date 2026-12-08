@@ -33,6 +33,10 @@ export function decideGotoAction({ hasActiveTask, hasClaimedTab, tabId = null } 
   return "navigate-claimed";
 }
 
-export function shouldReuseActiveTask(state) {
-  return Boolean(state?.activeTask);
+export function shouldReuseActiveTask(state, { sameWindow } = {}) {
+  if (!state?.activeTask) return false;
+  if (sameWindow !== undefined && Boolean(state.activeTask.sameWindow) !== Boolean(sameWindow)) {
+    return false;
+  }
+  return true;
 }
