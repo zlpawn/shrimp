@@ -18,6 +18,7 @@ Compatibility fallbacks are supported so existing setups continue to work:
 | --- | --- | --- | --- |
 | OpenRouter | `https://openrouter.ai/api/v1/systemone` | `jev-latest` | `LEO_TYPESAFE_API_KEY`, then `OPENROUTER_API_KEY` |
 | TypeSafe official | `https://api.typesafe.ai/v1/systemone` | `jev-latest` | `LEO_TYPESAFE_API_KEY`, then `TYPESAFE_API_KEY` |
+| Google Gemini (`gemini` / `google`) | `https://generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-1` | `LEO_TYPESAFE_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, then macOS Keychain `gemini-api` (`api-key`) |
 | Custom compatible | supplied with `--url` | `jev-latest` | `LEO_TYPESAFE_API_KEY`, or the name supplied with `--api-key-env` |
 
 Do not copy a key from one provider to another without the user's explicit intent.
@@ -71,6 +72,29 @@ curl https://api.typesafe.ai/v1/systemone \
   -H "Authorization: Bearer $TYPESAFE_API_KEY" \
   -H "Content-Type: application/json" \
   --data-binary @request.json
+```
+
+## Google Gemini (`gemini` / `google`)
+
+Google AI Studio's Gemini Decisions API uses the same `noul`, `choice`, and `score` primitives with `gemini-decision-1` (`total_output_tokens: 0`; free tier supports up to 10,000 requests/day without a card, while paid tier bills input tokens only).
+
+```text
+POST https://generativelanguage.googleapis.com/v1beta/decisions
+```
+
+`scripts/decide.mjs --provider gemini` automatically adapts the TypeSafe request format (`state` -> `input`, normalizing plain JSON state objects into formatted JSON text while preserving multimodal content blocks) and sends `x-goog-api-key`. On macOS, if no environment variable is set, it reads the local Keychain entry created by `gemini-api configure` (`service: "gemini-api"`, `account: "api-key"`, supporting `go-keyring-base64:` encoding) and honors standard `HTTPS_PROXY` / `HTTP_PROXY` settings.
+
+```bash
+node scripts/decide.mjs --provider gemini --input request.json
+```
+
+Raw curl diagnostic (note Gemini expects `input` rather than `state`):
+
+```bash
+curl https://generativelanguage.googleapis.com/v1beta/decisions \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary @gemini-request.json
 ```
 
 ## Custom compatible provider

@@ -1,7 +1,7 @@
 {
   "name": "leo-typesafe-ai",
   "version": "0.1.0",
-  "description": "Provider-neutral TypeSafe/System One decisions with OpenRouter, TypeSafe official, and custom compatible endpoints",
+  "description": "Provider-neutral TypeSafe/System One decisions with OpenRouter, TypeSafe official, Google Gemini (gemini-decision-1), and custom compatible endpoints",
   "type": "module",
   "bin": {
     "leo-typesafe-ai": "./scripts/decide.mjs"

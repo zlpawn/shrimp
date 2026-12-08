@@ -1,7 +1,7 @@
 ---
 name: leo-typesafe-ai
 license: MIT
-description: Build provider-neutral TypeSafe/System One AI decisions with typed Choice, Noul, and Score judgments. Use when designing or calling TypeSafe-compatible decision APIs for routing, classification, scoring, extraction, verification, or confidence-gated workflows through OpenRouter, TypeSafe official, or a custom compatible provider.
+description: Build provider-neutral TypeSafe/System One AI decisions with typed Choice, Noul, and Score judgments. Use when designing or calling TypeSafe-compatible decision APIs for routing, classification, scoring, extraction, verification, or confidence-gated workflows through OpenRouter, TypeSafe official, Google Gemini Decisions API (gemini-decision-1), or a custom compatible provider.
 ---
 
 # Leo TypeSafe AI
@@ -29,13 +29,14 @@ The normal setup requires one environment variable only:
 LEO_TYPESAFE_API_KEY
 ```
 
-It means “the API key for the provider selected for this invocation.” The script also recognizes `OPENROUTER_API_KEY` and `TYPESAFE_API_KEY` as compatibility fallbacks. Do not require users to configure all of them.
+It means “the API key for the provider selected for this invocation.” The script also recognizes `OPENROUTER_API_KEY`, `TYPESAFE_API_KEY`, `GEMINI_API_KEY`, and `GOOGLE_API_KEY` as compatibility fallbacks. For `gemini` (`google`), if none of those environment variables are set on macOS, `scripts/decide.mjs` automatically falls back to the local `gemini-api` Keychain entry configured via `gemini-api configure`. Do not require users to configure all of them.
 
 Provider is normally selected with a command argument rather than another environment variable:
 
 ```bash
 node scripts/decide.mjs --provider openrouter --input request.json
 node scripts/decide.mjs --provider typesafe --input request.json
+node scripts/decide.mjs --provider gemini --input request.json
 node scripts/decide.mjs --provider custom --url https://example.com/v1/systemone --input request.json
 ```
 
