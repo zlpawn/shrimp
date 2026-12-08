@@ -57,6 +57,7 @@ UserService.java:48
 - 强类型契约与实体接收检查：检查接口入参（如 Controller `@RequestBody`）、返回值、RPC/Feign 契约或方法传参是否滥用了 `Map`、`JSONObject`（或 `JsonNode` 等）弱类型黑盒对象；如有，必须建议改为显式创建具备具体字段、类型和注释的专有实体类（DTO/Param/VO），杜绝属性盲盒。
 - Spring Bean 注入检查：检查所有 Spring 托管 Bean 是否均仅通过字段 `@Autowired` 或 `@Resource` 注入；严禁使用构造方法注入或通过 Lombok `@RequiredArgsConstructor` / `@AllArgsConstructor` 隐式构造注入。
 - 关键路径日志检查：检查核心业务入口（对外接口/RPC、MQ 消费、定时任务入口）和关键业务状态流转节点是否均已记录 `INFO` 日志，并包含稳定业务标识、关键状态变更上下文且已对敏感信息脱敏。
+- 注释质量检查：检查新增或修改的注释是否准确、简洁、易读；是否存在复述代码的流水账注释、空洞重复的模板化 Javadoc、冗长段落或与实现脱节的过时注释。
 - 提交信息检查：Commit message 是否参考并遵循项目的历史提交格式规范；存在不明确或争议之处是否已向用户提问确认。
 - 修复建议保持最小范围，不借审查扩张需求。
 - 未发现问题时明确说明，并指出尚未覆盖的测试或验证风险。

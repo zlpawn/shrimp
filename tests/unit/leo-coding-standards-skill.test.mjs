@@ -71,6 +71,16 @@ test("leo coding standards entry point exposes Java triggers and reference navig
     assert.match(principles, /实体类/);
     assert.match(principles, /全限定类名/);
     assert.match(principles, /LambdaQueryWrapper/);
+    assert.match(principles, /准确/);
+    assert.match(principles, /简洁/);
+    assert.match(principles, /易读/);
+
+    const reviewChecklist = fs.readFileSync(
+      path.join(installedDir, "references", "review-checklist.md"),
+      "utf-8",
+    );
+    assert.match(reviewChecklist, /注释质量检查/);
+    assert.match(reviewChecklist, /准确、简洁、易读/);
 
     assert.match(agentMeta, /display_name: "Leo Java 编码规范"/);
     assert.match(agentMeta, /default_prompt: "Use \$leo-coding-standards/);
