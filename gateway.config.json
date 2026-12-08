@@ -15,8 +15,26 @@
     "code": {
       "endpoints": [
         {
-          "id": "ep_7b7b8622-a7c5-49bd-9ab2-e0fc942fc4fa",
-          "name": "runcate",
+          "id": "ep_9d1729d1-cdc9-4c9f-bc55-728deb575e3e",
+          "name": "ait",
+          "type": "anthropic",
+          "base_url": "https://openapi-ait.ke.com",
+          "auth": "bearer",
+          "models": [
+            "GLM-5.3"
+          ],
+          "model_mapping": {
+            "GLM-5.3-ait": "GLM-5.3"
+          },
+          "model_capabilities": {
+            "GLM-5.3": {
+              "image": false
+            }
+          }
+        },
+        {
+          "id": "ep_65053f48-d1fc-4e88-8e4e-c3bf87db5609",
+          "name": "runcrate",
           "purpose": "vision_fallback",
           "vision_fallback_enabled": true,
           "vision_model": "Qwen/Qwen3.8-Flash",
@@ -29,7 +47,7 @@
           "model_mapping": {}
         },
         {
-          "id": "ep_3f5b6135-290e-4c2b-bbf9-19b33f3aa39d",
+          "id": "ep_c6d060f1-6266-47ef-85a0-61f7610cd01b",
           "name": "runcrate",
           "type": "openai-chat",
           "base_url": "https://api.runcrate.ai/v1",
@@ -40,6 +58,7 @@
           "model_mapping": {
             "GLM-5.3-runcate": "zai-org/GLM-5.3"
           },
+          "expose_models": false,
           "model_capabilities": {
             "zai-org/GLM-5.3": {
               "image": false
@@ -47,14 +66,16 @@
           }
         },
         {
-          "id": "ep_aea5f5dc-54d9-45d3-92cf-b94584531d4d",
+          "id": "ep_6fe92938-73ff-474a-980d-bbce08ec7f2c",
           "name": "opendesign",
-          "type": "anthropic",
-          "base_url": "https://amr-link.open-design.ai",
+          "type": "openai-chat",
+          "base_url": "https://amr-link.open-design.ai/v1",
           "auth": "bearer",
+          "proxy_mode": "disabled",
           "models": [],
           "model_mapping": {
-            "deepseek-v4.1-flash-od": "deepseek-v4.1-flash"
+            "deepseek-v4.1-flash-od": "deepseek-v4.1-flash",
+            "claude-haiku-5-5": "deepseek-v4.1-flash"
           }
         },
         {
@@ -78,6 +99,25 @@
     },
     "desktop": {
       "endpoints": [
+        {
+          "id": "ep_quick_sidecar",
+          "name": "quick",
+          "type": "quick",
+          "base_url": "http://127.0.0.1:8377/v1",
+          "auth": "none",
+          "models": [
+            "quick",
+            "quick-smart"
+          ],
+          "model_mapping": {
+            "claude-opus-5-5": "quick-smart"
+          },
+          "capabilities": {
+            "reasoning": true,
+            "tools": true
+          },
+          "is_default": false
+        },
         {
           "id": "ep_45245859-6bb6-40b0-a36a-bc5f5d6b53d7",
           "name": "workbuddy",
@@ -370,10 +410,16 @@
               "id": "cred_ef144829-f9dc-4b97-bec8-d084bd9da551"
             },
             {
-              "id": "cred_51433e6c-566a-4b99-b2d1-4b90f559fdfd"
+              "id": "cred_f9f078e0-026a-4912-b3e5-d1686ea3b76d"
             },
             {
-              "id": "cred_f9f078e0-026a-4912-b3e5-d1686ea3b76d"
+              "id": "cred_6f4b5f6a-e616-4a30-9a3f-fde8fcb1b3db"
+            },
+            {
+              "id": "cred_81a6591a-96ac-4666-84af-d2fa50de3eca"
+            },
+            {
+              "id": "cred_67afe8ea-52b7-4a4f-b58f-dd2565d1315f"
             }
           ],
           "key_strategy": "failover"
@@ -857,47 +903,41 @@
     "zcode": {
       "endpoints": [
         {
+          "id": "ep_3e2459c0-1c2b-4199-a07a-2628629ea9e3",
+          "name": "radeon",
+          "type": "openai-chat",
+          "base_url": "https://developer.amd.com.cn/radeon/api/v1",
+          "auth": "bearer",
+          "models": [],
+          "model_mapping": {
+            "DeepSeek-V4.1-Flash-radeon": "DeepSeek-V4.1-Flash"
+          }
+        },
+        {
+          "id": "ep_5cefb66e-050a-45d9-acd1-64b75dc995d0",
+          "name": "opendesign",
+          "type": "openai-chat",
+          "base_url": "https://amr-link.open-design.ai/v1",
+          "auth": "bearer",
+          "proxy_mode": "disabled",
+          "models": [],
+          "model_mapping": {
+            "deepseek-v4.1-flash-od": "deepseek-v4.1-flash"
+          }
+        },
+        {
           "id": "ep_3ddbcbd5-d007-46ba-958c-fd5fb1dea887",
           "name": "视觉兜底 ait ",
           "purpose": "vision_fallback",
           "vision_fallback_enabled": true,
-          "vision_model": "qwen3.7-plus",
+          "vision_model": "qwen3.8-flash",
           "type": "anthropic",
           "base_url": "https://openapi-ait.ke.com",
           "auth": "bearer",
           "models": [
-            "qwen3.7-plus"
+            "qwen3.8-flash"
           ],
           "model_mapping": {}
-        },
-        {
-          "id": "ep_4a7b4137-b912-4358-867a-228d66332a78",
-          "name": "grok-subscription",
-          "type": "grok",
-          "base_url": "https://cli-chat-proxy.grok.com/v1",
-          "models": [
-            "grok-4.5",
-            "grok-4.6",
-            "grok-4.7"
-          ],
-          "model_mapping": {},
-          "capabilities": {
-            "input_modalities": [
-              "text",
-              "image"
-            ],
-            "reasoning": true,
-            "tools": true
-          },
-          "model_capabilities": {
-            "grok-4.5": {
-              "context_window": 500000
-            },
-            "grok-4.6": {
-              "context_window": 500000
-            }
-          },
-          "is_default": false
         },
         {
           "id": "ep_894567dd-1bbb-443b-85bd-4e71f2100c33",
@@ -905,11 +945,15 @@
           "type": "anthropic",
           "base_url": "https://openapi-ait.ke.com",
           "auth": "bearer",
-          "models": [],
+          "models": [
+            "GLM-5.3",
+            "glm-5.4"
+          ],
           "model_mapping": {
-            "GLM-5.3-ait": "GLM-5.3",
             "deepseek-v4.1-flash-ait": "deepseek-v4.1-flash",
-            "gpt-6.1-sol-ait": "gpt-6.1-sol"
+            "glm-5.4-ait": "glm-5.4",
+            "MiniMax-M4-ait": "MiniMax-M4",
+            "GLM-5.3-ait": "GLM-5.3"
           },
           "capabilities": {
             "sanitize_dangling_tool_calls": true
@@ -920,6 +964,9 @@
             },
             "GLM-5.3-ait": {
               "image": false
+            },
+            "glm-5.4": {
+              "image": true
             }
           },
           "model_labels": {
@@ -959,27 +1006,6 @@
               "edition": "global"
             }
           ]
-        },
-        {
-          "id": "ep_9d968095-ebcb-4a42-8cfa-a2990bfb74f9",
-          "name": "deepseek",
-          "type": "openai-chat",
-          "base_url": "https://api.deepseek.com",
-          "auth": "bearer",
-          "models": [
-            "deepseek-flash"
-          ],
-          "model_mapping": {},
-          "capabilities": {
-            "input_modalities": [
-              "text",
-              "image"
-            ],
-            "reasoning": false,
-            "tools": true,
-            "sanitize_dangling_tool_calls": true
-          },
-          "is_default": false
         }
       ],
       "display_name": "zcode 代理",
