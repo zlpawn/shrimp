@@ -6,13 +6,17 @@ import test from 'node:test';
 
 import {
   buildTypedLarkUrl,
-  parseLarkDocUrl
+  parseLarkDocUrl,
+  transformAndChunkMarkdown
 } from '../../lib/skills/leo-article-relay/scripts/lark-to-craft.mjs';
 
 import {
   addOrUpdateSource,
+  buildCraftDocTitleIndex,
+  checkSourcesSchedule,
   classifyLarkError,
   computeContentHash,
+  findMatchingCraftDoc,
   indexCraftFolders,
   loadSyncConfig,
   loadSyncState,
@@ -22,6 +26,10 @@ import {
   shouldSkipByContentHash,
   shouldSkipByMetadata
 } from '../../lib/skills/leo-article-relay/scripts/lark-sync-tree.mjs';
+
+import {
+  evaluateFilter
+} from '../../lib/skills/leo-article-relay/scripts/adapters/sheet-rows.mjs';
 
 import {
   buildRemoteCommand
@@ -363,4 +371,140 @@ test('indexCraftFolders maps nested Craft folder hierarchy and buildRemoteComman
   const cmd = buildRemoteCommand(['--dry-run', '--source', "a'b"]);
   assert.match(cmd, /lark-sync-tree\.mjs/);
   assert.match(cmd, /'a'\\''b'/);
+});
+
+test('transformAndChunkMarkdown normalizes Feishu callout emoji, paragraphs, and user mentions', () => {
+  const input = [
+    '# 标题',
+    '',
+    '<callout emoji="🤑"><p>部门：云技术中心</p><p>开发人员：<cite type="user" user-name="赵樊(顾奈)"></cite></p></callout>'
+  ].join('\n');
+  const chunks = transformAndChunkMarkdown(input, new Map());
+  assert.equal(chunks.length, 1);
+  assert.ok(chunks[0].includes('<callout>🤑 部门：云技术中心'));
+  assert.ok(chunks[0].includes('开发人员：@赵樊(顾奈)</callout>'));
+  assert.equal(chunks[0].includes('emoji='), false);
+});
+
+test('sheet_rows filter, title matching, and 36h per-source cooldown + seeding work end-to-end', async () => {
+  const filter = { any: [{ type: 'cellBgColor', col: 'A', equals: '#d9f5d6' }, { type: 'nonEmpty', col: 'H' }] };
+  assert.equal(evaluateFilter(filter, { cellsByCol: { A: { bgColor: '#d9f5d6', text: '1' }, H: { text: '' } } }), true);
+  assert.equal(evaluateFilter(filter, { cellsByCol: { A: { bgColor: '', text: '2' }, H: { text: '' } } }), false);
+
+  const idx = buildCraftDocTitleIndex([
+    { id: 'craft-1', title: 'Agent-Meta：一站式智能体搭建工作台' },
+    { id: 'craft-2', title: 'AI 如何介入测试' }
+  ]);
+  assert.equal(findMatchingCraftDoc(idx, ['Agent-Meta: 一站式智能体搭建工作台'])?.doc.id, 'craft-1');
+  assert.equal(findMatchingCraftDoc(idx, ['AI如何介入测试'])?.matchMode, 'compact');
+
+  const tmp = makeTempDir();
+  const configPath = path.join(tmp, 'sync-config.json');
+  const statePath = path.join(tmp, 'sync-state.json');
+  const lockPath = path.join(tmp, 'sync.lock');
+  const outputDir = path.join(tmp, 'archive');
+
+  addOrUpdateSource(
+    {
+      id: 'sheet-src',
+      type: 'sheet_rows',
+      name: '投稿表',
+      larkUrl: 'https://beike.feishu.cn/sheets/SHEET1?sheet=s1',
+      craftParentFolderId: 'folder-ai',
+      createRootSubfolder: false,
+      seedExistingByTitle: true,
+      minIntervalHours: 36,
+      weekdaysOnly: true
+    },
+    configPath
+  );
+
+  const createdDocs = [];
+  const deps = {
+    preflightFn: async () => ({ cliInstalled: true, authOk: true, issues: [] }),
+    sleepFn: async () => {},
+    getCraftClientFn: async () => ({
+      listFolders: async () => ({ items: [] }),
+      listDocuments: async () => ({
+        items: [{ id: 'craft-2', title: 'AI 如何介入测试' }]
+      })
+    }),
+    fetchSheetArticlesFn: async () => ({
+      spreadsheetToken: 'SHEET1',
+      sheetId: 's1',
+      items: [
+        { sourceId: 'sheet-src', rowNum: 4, title: '全新文章', larkUrl: 'https://beike.feishu.cn/docx/DOCNEW', nodeToken: 'DOCNEW', tokenType: 'docx', origin: 'https://beike.feishu.cn' },
+        { sourceId: 'sheet-src', rowNum: 5, title: 'AI如何介入测试', larkUrl: 'https://beike.feishu.cn/wiki/WIKISEED', nodeToken: 'WIKISEED', tokenType: 'wiki', origin: 'https://beike.feishu.cn' }
+      ],
+      skippedNonLark: [{ rowNum: 6, title: '秀米', reason: 'NON_LARK_URL', url: 'https://c.xiumius.cn/x' }],
+      skippedFilteredOutCount: 1
+    }),
+    batchQueryDocMetasFn: async () => new Map([
+      ['docx:DOCNEW', { title: '全新文章——副标题', objToken: 'DOCNEW', objType: 'docx', objEditTime: '1000' }],
+      ['wiki:WIKISEED', { title: 'AI 如何介入测试', objToken: 'OBJSEED', objType: 'docx', objEditTime: '2000' }]
+    ]),
+    fetchDocFn: async (target) => ({
+      title: target.includes('DOCNEW') ? '全新文章' : 'AI 如何介入测试',
+      content: `# 标题\n\n正文 ${target}`
+    }),
+    downloadMediaFn: async () => new Map(),
+    uploadMediaFn: async () => new Map(),
+    syncNewDocFn: async (title, _chunks, _client, folderId) => {
+      const docId = `new_${createdDocs.length + 1}`;
+      createdDocs.push({ docId, title, folderId });
+      return { docId, title };
+    },
+    updateDocFn: async () => {
+      throw new Error('should not update seeded doc');
+    }
+  };
+
+  // 第 1 次运行（周三）：创建 1 篇、方式 A 绑定 1 篇、跳过 1 篇非飞书
+  const r1 = await runSyncTree(
+    {
+      configPath,
+      statePath,
+      lockPath,
+      outputDir,
+      noJitter: true,
+      nowFn: () => new Date('2026-12-09T10:30:00+08:00')
+    },
+    deps
+  );
+  assert.equal(r1.ok, true);
+  assert.equal(r1.created.length, 1);
+  assert.equal(r1.seeded.length, 1);
+  assert.equal(r1.skippedUnsupported.length, 1);
+
+  // 第 2 次运行（24 小时后的周四）：未满 36 小时冷却期，0 请求跳过
+  const r2 = await runSyncTree(
+    {
+      configPath,
+      statePath,
+      lockPath,
+      outputDir,
+      noJitter: true,
+      nowFn: () => new Date('2026-12-10T10:30:00+08:00')
+    },
+    deps
+  );
+  assert.equal(r2.ok, true);
+  assert.equal(r2.skipped, 'COOLDOWN');
+
+  // 第 3 次运行（48 小时后的周五）：已过 36 小时冷却，元数据一致直接 1 级跳过
+  const r3 = await runSyncTree(
+    {
+      configPath,
+      statePath,
+      lockPath,
+      outputDir,
+      noJitter: true,
+      nowFn: () => new Date('2026-12-11T10:30:00+08:00')
+    },
+    deps
+  );
+  assert.equal(r3.ok, true);
+  assert.equal(r3.skippedUnchanged, 2);
+  assert.equal(r3.created.length, 0);
+  assert.equal(checkSourcesSchedule(loadSyncConfig(configPath), loadSyncState(statePath), { now: new Date('2026-12-11T11:00:00+08:00') }).reason, 'COOLDOWN');
 });
