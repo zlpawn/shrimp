@@ -249,7 +249,7 @@ node <skill>/scripts/docs.mjs web <关键词>
 
 先用学习者熟悉的场景把机制讲懂，每个概念讲完**当场点出标准术语**（「这一步就叫 <术语>」，术语用官方文档里的叫法）。学习者是后端工程师，工程场景（线程池、Servlet 过滤器、缓存、数据库）往往比生活场景更贴切。一个主题收尾时，请用户**用术语讲一遍 30 秒的面试口径**。
 
-什么样的故事算好、一轮好的讲解长什么样，见 `references/teaching-examples.md` 和本机追加的 `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md`。讲课前两份都要读，后者不存在时跳过。
+什么样的故事算好、一轮好的讲解长什么样，见 `references/teaching-examples.md`（含真实上课的正反对照）；本机暂存的 `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md` 也要读，不存在时跳过。
 
 ### 4. 小白讲法
 
@@ -308,9 +308,9 @@ node <skill>/scripts/docs.mjs web <关键词>
 | `scripts/detect_stack.mjs <项目目录>` | 项目事实：全部依赖与实际版本、配置文件、入口与挂载点、源码用到了哪个框架、警告 |
 | `scripts/docs.mjs` | 文档：`config` / `config set`（含路径探测）/ `status` / `sync [id]` / `resolve` / `search`（本地框架文档）/ `web`（联网查 MDN 与可信站点） |
 | `scripts/run_demo.mjs <demo 文件>` | 在无头 Chrome 里按项目或指定的框架版本运行小 demo，取回带时间的 console 输出和未捕获异常 |
-| `references/teaching-examples.md` | 教学方法：好故事的标准、一轮讲解的结构、练习与纠错的做法 |
+| `references/teaching-examples.md` | 教学方法：好故事的标准、一轮讲解的结构、练习与纠错的做法，以及真实上课的正反对照 |
 | `references/project-extension-protocol.md` | config 结构、项目登记与路径解析 |
-| `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md` | 本机积累的真实教学示范（有效做法与失败教训），编号接着 references 版续排；skill 重装不会覆盖 |
+| `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md` | 只能访问安装目录时暂存的新教学条目，之后合并进 references 版 |
 
 本 skill 不预置前端知识：没有对照字典、题库或文档链接索引。知识从官方文档、实测、项目代码和学习者的知识库里现取。
 
@@ -320,6 +320,6 @@ node <skill>/scripts/docs.mjs web <关键词>
 
 1. **配置驱动，不硬编码路径**：路径、文档源、可信站点、项目登记都放在 config.json。新增或替换文档源，在 config 的 `docs` 字段按 id 覆盖或新增（字段同 `docs.mjs` 的 `DEFAULT_DOCS`）；新增可信站点，在 `web_sources` 字段按 id 覆盖或新增（字段同 `DEFAULT_WEB_SOURCES`）。不改脚本。
 2. **不往 skill 里写前端知识**：对照、题目、文档链接、版本差异都不写进 skill 目录。skill 目录在重装或同步时会被覆盖，而且写死的知识会过时、会被反复照搬。学到的知识进学习者的知识库；用过的类比靠知识卡片保持一致；出过的题和作答情况进学习进度文件。
-3. **教学经验写进本机文件**：讲课中出现新的有效做法或失败教训，写进 `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md`（正反对照，写方法，不写成知识点），不改 skill 目录里的 `references/teaching-examples.md`。
+3. **教学经验写进 references**：讲课中出现新的有效做法或失败教训（正反对照，写方法，不写成知识点），在 skill 源码仓库里工作时直接加进 `references/teaching-examples.md` 并提交；只能访问安装目录时（安装目录重装会被覆盖），先写进 `~/.shrimp/skills/leo-fe-transcoder/teaching-examples-local.md` 暂存，之后合并进源码仓库。
 4. **脚本只输出事实**：`detect_stack.mjs` 只报告从项目里读到的东西；新增的识别规则（新的配置文件名、挂载函数、分类标签）可以加，但不要加「这个版本会怎样」的说明。
 5. **保持通俗**：用 Java 后端工程师熟悉的东西讲人话，不堆术语，不要求背源码。
