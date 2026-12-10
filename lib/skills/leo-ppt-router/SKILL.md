@@ -14,7 +14,7 @@ description: Use when the user wants to make a PPT, slide deck, presentation, �
 3. 动态探测下游 Skill 是否安装，缺失时给出安装卡片，经用户同意后代为安装并准备依赖；
 4. 用户拒绝安装或安装失败时，用内置兜底规范 + 工具（PptxGenJS / Marp CLI / 单文件 HTML / `python-pptx`）出片。
 
-**非目标**：不做场景化内容整理（留待后续）；不重复下游内部流程；不集成 PPTist（仅在交付 `.pptx` 时提示在线精修）。
+**非目标**：不做场景化内容整理（述职/晋升/转正/复盘内容整理交上游 `leo-ppt-brief`，携整理稿与演讲稿直入本路由）；不重复下游流程；不集成 PPTist（交付 `.pptx` 时提示在线精修）。
 
 ## 🧭 工作流概览
 
@@ -44,8 +44,8 @@ flowchart TD
 
 **规则**：
 
-- 已能确定的维度**不再询问**，卡片只展示缺失维度（如已知“述职 + WPS 可改 + 素材已贴”只问 ③；“技术分享含代码演示”未定形态时重点提示 ②D `slidev` 与 ②A `ppt-master`）；
-- **目标已唯一锁定时跳过导航卡片，直接进 Step 1–4**：①②③ 已齐（仅缺 ④ 素材）、**②E 已有 PPTX 美化/改内容**（锁定 `ppt-master`）、**③ Z2 公司模板**（锁定 `ppt-master`）、或 **③ Z1 品牌色 + 已定 ② 形态**时，直接路由并探测（未安装即给安装卡片），当轮顺带问缺失项（④ 素材、`.pptx` 路径、Z2「一次性 / 常用」）并附必选提示（如 Z1 色值偏差）；
+- 已能确定的维度**不再询问**，卡片只展示缺失维度（如已知“述职 + WPS 可改 + 已有整理稿”只问 ③；“技术分享含代码”重点提示 ②D `slidev` 与 ②A `ppt-master`）；
+- **目标已唯一锁定时跳过导航卡片，直接进 Step 1–4**：①②③ 已齐（仅缺 ④ 素材）、**②E 已有 PPTX**（锁定 `ppt-master`）、**③ Z2 公司模板**（锁定 `ppt-master`）、**③ S1 科技蓝产研风**（锁定内置直出）、或 **③ Z1 品牌色 + 已定 ②** 时，直接路由探测并当轮顺带问缺失项（④ 素材、`.pptx` 路径、Z2「一次性 / 常用」）及必选提示（如 Z1 偏差）；
 - 用户回复编号即可（如 `1B 2A 3推荐 4B`）；
 - 用户明确委托（“你定”“不用问直接做”）时跳过卡片，取默认值：**① 按内容推断、②A 可编辑 PPTX、③ 推荐、④ 按实际提供的材料判断**；交付时列出全部假设；
 - ③ 风格按 ①② 结果，从 `references/skills-catalog.md` 对应小节的风格菜单中过滤列出，**且始终附带 Z1 公司品牌色与 Z2 公司 PPT 模板两项**。
@@ -69,6 +69,7 @@ flowchart TD
   E 已有 PPTX，要美化 / 改内容 / 套模板
 
 ③ 风格（根据 ①② 动态列出，或回复「推荐」）
+  S1 科技蓝产研风（内置 `tech-blue-enterprise`，WPS 可编辑，零安装直出，支持本机品牌 Logo 插槽）
   …（动态风格项）
   Z1 使用公司品牌色（请给出色值或 logo）
   Z2 使用公司 PPT 模板（请提供 .pptx，常见为首页 / 内容页 / 感谢页 3 页）
@@ -84,6 +85,7 @@ flowchart TD
 | ② 交付形态 | ①③ 细分条件 | 目标 Skill 标识符 | WPS 可编辑 |
 | --- | --- | --- | --- |
 | A 可编辑 PPTX | 默认（绝大多数场景） | `ppt-master` | ✅ 原生形状/图表/表格 |
+| A 可编辑 PPTX | 选 ③ S1 科技蓝产研风（内置直出，支持本机品牌包） | `built-in-fallback`（`tech-blue-enterprise`） | ✅ 原生形状/图表/表格 |
 | A 可编辑 PPTX | 用户点名 `dashi-ppt` 的 12 套主题视觉 | `dashi-ppt`（导出 PPTX） | 🟡 DOM 提取，部分区域截图 |
 | B HTML | 人文分享、发布会、强个人风格；杂志风 / 瑞士风 | `guizang-ppt-skill` | ❌ 仅 HTML |
 | B HTML | 商务、科技、数据类主题 | `dashi-ppt` | 🟡 可转 PPTX |
@@ -98,7 +100,7 @@ flowchart TD
 
 | 选择 | 路由 | 说明 |
 | --- | --- | --- |
-| **Z2 公司 PPT 模板** | 强制 `ppt-master`（任何 ② 形态都改为 PPTX 交付，原选 ②B/②C/②D 则提醒） | 追问一次：「本次一次性使用，还是以后常用？」<br>· **一次性** → `ppt-master` **Edit Native PPTX**：把模板当页面库，首页/感谢页复用，内容页以模板内容页为骨架复制扩页（母版、logo、页眉页脚保留），动手前出页面映射计划待确认<br>· **常用** → `ppt-master` **Create Template（kind: deck）**：提取品牌（色/字/logo）+ 结构（母版/版式）为可复用工作区，再 `Generate PPTX` 套用<br>交接时附模板 `.pptx` 绝对路径与所选模式 |
+| **Z2 公司 PPT 模板** | 强制 `ppt-master`（改 PPTX 交付，原选 B/C/D 须提醒） | 追问「一次性使用，还是以后常用？」<br>· **一次性** → `Edit Native PPTX`（模板作页面库，内容页复制扩页保母版/logo，动手前确认映射）<br>· **常用** → `Create Template（kind: deck）`沉淀工作区再 `Generate PPTX`<br>交接附 `.pptx` 绝对路径与模式 |
 | **Z1 公司品牌色** + ②A/②E | `ppt-master` | 交接时附色值/logo；建议走 `Create Brand` 沉淀为可复用品牌工作区 |
 | **Z1** + ②B | `guizang-ppt-skill` | 用脚本按品牌色生成受约束主题，**不直接使用原色值**，当轮回复（含展示安装卡片时）必须提示用户颜色可能与原色值有偏差 |
 | **Z1** + ②C | `codex-ppt` | 在风格提示中指定色值；AI 生图**不保证精确色值**，当轮回复须提示偏差 |
@@ -189,7 +191,7 @@ flowchart TD
 
 | ② 交付形态 | 兜底工具 | WPS 可编辑 |
 | --- | --- | --- |
-| A 可编辑 PPTX | PptxGenJS：按 `references/fallback/pptxgenjs-guide.md` 骨架写 `.mjs`，`npm i pptxgenjs` 后 `node` 执行 | ✅ |
+| A 可编辑 PPTX | PptxGenJS：按 `references/fallback/pptxgenjs-guide.md` 写 `.mjs` 执行；选 ③ S1 科技蓝产研风时加载 `references/styles/tech-blue-enterprise.md`（双层浅蓝卡片 + `python-pptx` 渐变注入 + 可选本机品牌包） | ✅ |
 | E 已有 PPTX | PptxGenJS 只能新建：先提取旧 PPTX 文字（`uv run --with python-pptx`），再按 A 行重新生成新 deck；**须事先告知不保留原设计** | ✅ |
 | B HTML | 按 `references/fallback/html-deck-guide.md` 写单文件 `16:9` 横向翻页 HTML | ❌ |
 | C 图片式 | 逐页调用 `leo-codex-imagine` 生图，再用 PptxGenJS（`references/fallback/pptxgenjs-guide.md`）拼装整页图片 | ❌ |
@@ -211,6 +213,6 @@ flowchart TD
 
 | 方向 | 说明 |
 | --- | --- |
-| 场景化内容整理 | 述职、路演等内容框架，后续再定放 router 内或独立 Skill |
+| 场景化内容整理 | 述职/晋升/转正/复盘已独立为上游 `leo-ppt-brief`，后续按 Profile 扩展路演/提案等 |
 | 独立 Marp Skill | 暂无权威 Marp skill，先以兜底工具使用 marp-cli |
 | `image-to-editable-ppt-skill` | 图片式 PPTX 转可编辑，待调研后作 ②C 后处理 |

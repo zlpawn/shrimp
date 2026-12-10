@@ -112,6 +112,18 @@ console.log(`OK ${targetFile}`);
 5. **保持原生可编辑（`✅`）**：②A / ②E 场景下所有文字必须通过 `addText` 写入，图表优先通过 `addChart` 写入，**禁止把文字渲染成图片塞入幻灯片**。
 6. **色值格式**：PptxGenJS 所有颜色参数均为**不带 `#`** 的 6 位十六进制字符串（如 `"2563EB"`）。
 
+## 常见踩坑与硬性避错（实战沉淀）
+
+1. **中文花引号导致 JS 语法报错**：正文里的中文弯引号 `“ ” ‘ ’`（U+201C/201D/2018/2019）易截断 JS 字符串引发 `SyntaxError`，写入 `.mjs` 前统一替换为直角引号 `「」`。
+2. **`addTable` 颜色必须用字符串字面量**：表格单元格的 `color` / `fill.color` 传入对象变量引用可能触发 `(colorStr || "").replace is not a function`，表格内统一直接写 6 位十六进制字符串字面量（如 `"0074FE"`、`addShape` / `addText` 不受影响）。
+3. **禁止使用默认 `LAYOUT_16x9`**：`LAYOUT_16x9` 实际只有 `10" × 5.62"`，务必使用 `LAYOUT_WIDE` 或 `defineLayout({ width: 13.33, height: 7.5 })`。
+4. **渐变背景会静默失败（必须先删后插）**：PptxGenJS 不支持 `slide.background = { gradient }`（不报错但输出空白）；需要渐变背景时，先用 PptxGenJS 设纯白占位，再用 `python-pptx` 后处理——**插入 `<p:bg><p:bgPr><a:gradFill>` 前必须先删除已有 `<p:bg>` 元素**，否则白色背景会覆盖渐变。形状渐变（如顶部标题栏）同样建议程序化生成纯渐变 PNG 再 `addImage`。
+5. **三角形形状常量名**：PptxGenJS 没有 `pptx.shapes.TRIANGLE`，须用 `pptx.shapes.ISOSCELES_TRIANGLE`（倒三角配合 `flipV: true`）。
+6. **文本框宽度宁宽勿窄**：PptxGenJS 不会自动撑宽文本框，英文大写或长标题须预留充足 `w` 避免异常折行。
+7. **解析旧模板 XML 的两个硬坑**：使用 `lxml` 解析 PPTX 内 `theme*.xml` 前须跳过空文件防 `XMLSyntaxError`；读取组形状 `<p:grpSp>` 内子元素坐标时，须按 `group_ext / child_ext` 缩放换算为绝对坐标后再用于 PptxGenJS。
+
+> 若需要高密度大厂蓝白产研视觉体系（双层浅蓝卡片、全宽渐变标题栏、8 类标准版式及可选本机品牌资产插槽），直接加载内置风格规范 `references/styles/tech-blue-enterprise.md`。
+
 ## ②C 图片拼装
 
 当走 **②C 视觉海报路线**（已由生图技能生成一组 16:9 整页图片，如 `slides/01.png`、`slides/02.png`）时，用 `addImage` 将每张图片 100% 铺满幻灯片，并可附带演讲备注：

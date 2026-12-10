@@ -103,6 +103,7 @@ test("SKILL.md frontmatter, size and references", () => {
   assert.ok(Buffer.byteLength(s, "utf8") <= 15 * 1024, "SKILL.md exceeds 15KB");
   for (const ref of [
     "references/skills-catalog.md",
+    "references/styles/tech-blue-enterprise.md",
     "references/fallback/outline-architect.md",
     "references/fallback/bento-grid-layout.md",
     "references/fallback/cognitive-design-principles.md",
@@ -115,6 +116,25 @@ test("SKILL.md frontmatter, size and references", () => {
     assert.ok(s.includes(ref), `SKILL.md must reference ${ref}`);
     assert.ok(exists(ref), `${ref} referenced but missing`);
   }
+});
+
+test("tech-blue-enterprise style and PptxGenJS pitfalls are internalized cleanly without trademarked PNGs", () => {
+  const style = read("references/styles/tech-blue-enterprise.md");
+  for (const token of ["0074FE", "2972F4", "0055EF", "E5EFFF", "E75200", "0E2841", "addContentCard", "gradFill", "ISOSCELES_TRIANGLE"]) {
+    assert.ok(style.includes(token), `tech-blue-enterprise.md missing ${token}`);
+  }
+  assert.doesNotMatch(style, /KE\.COM|贝壳找房|beike-logo/i);
+  assert.ok(!exists("assets"), "open-source leo-ppt-router must not bundle third-party trademark PNG assets");
+
+  const guide = read("references/fallback/pptxgenjs-guide.md");
+  assert.match(guide, /ISOSCELES_TRIANGLE/);
+  assert.match(guide, /gradFill/);
+  assert.match(guide, /addTable/);
+  assert.match(guide, /tech-blue-enterprise\.md/);
+
+  const s = read("SKILL.md");
+  assert.match(s, /S1.*科技蓝产研风/);
+  assert.match(s, /leo-ppt-brief/);
 });
 
 test("SKILL.md navigation card covers the four dimensions, Z1/Z2 brand options and skip/delegate rules", () => {
