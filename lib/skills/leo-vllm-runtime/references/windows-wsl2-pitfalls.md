@@ -2,37 +2,42 @@
 
 Reference tested on: **Windows 11 Home / Intel i5-12500H / 16 GB RAM / NVIDIA RTX 3060 Laptop 6 GB VRAM**.
 
-## Directory Layout (Single Root on D: Drive)
+## Directory Layout (Single User-Chosen Workspace)
+
+Never hardcode a drive letter or directory path. Pick `<workspace-dir>` dynamically from `doctor --json` (`checks.drives`) and user preference (e.g. a drive with >= 40 GB free, or `%USERPROFILE%\vllm-lab` on single-drive machines):
 
 ```
-D:\vllm-lab\
-├─ wsl\Ubuntu-24.04\ext4.vhdx   # Ubuntu virtual disk (vLLM venv + model cache inside)
+<workspace-dir>\
+├─ wsl\<distro>\ext4.vhdx        # Ubuntu virtual disk (vLLM venv + model cache inside)
 ├─ downloads\                    # Official .wsl image (can be deleted after import)
-└─ scripts\                      # vllm.ps1, fix-access.ps1
+└─ scripts\                      # Optional standalone copies of vllm.ps1 / fix-access.ps1
 ```
 
-Keep model caches inside the Linux filesystem (`~/.cache/modelscope` or `~/.cache/huggingface`), **not** `/mnt/d`, because 9p cross-filesystem I/O slows model loading dramatically. Putting `ext4.vhdx` on `D:\vllm-lab\wsl\` keeps storage on `D:` without sacrificing ext4 I/O speed.
+Keep model caches inside the Linux filesystem (`~/.cache/modelscope` or `~/.cache/huggingface`), **not** `/mnt/<drive>`, because 9p cross-filesystem I/O slows model loading dramatically. Putting `ext4.vhdx` inside `<workspace-dir>\wsl\` keeps storage on the user's chosen drive without sacrificing ext4 I/O speed.
 
 ## First-Time Installation Sequence
 
-1. **Detect local proxy** (e.g. `127.0.0.1:7897`):
+1. **Detect local proxy** dynamically (from `doctor --json` `checks.proxy`, or registry):
    ```powershell
    Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' | Select ProxyEnable,ProxyServer
    ```
-2. **Download & offline-import Ubuntu 24.04 to `D:\vllm-lab\wsl\Ubuntu-24.04`** (avoids `wsl --install` WinHTTP `0x80072f78` error):
+2. **Download & offline-import Ubuntu to `<workspace-dir>\wsl\<distro>`** (avoids `wsl --install` WinHTTP `0x80072f78` error; omit `-x <proxy>` if `ProxyEnable` is 0):
    ```powershell
-   $j = curl.exe -s -x http://127.0.0.1:7897 https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json | ConvertFrom-Json
+   $j = curl.exe -s -x http://<proxy-host>:<port> https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json | ConvertFrom-Json
    $d = $j.ModernDistributions.Ubuntu | Where-Object Name -eq 'Ubuntu-24.04'
-   curl.exe -L -x http://127.0.0.1:7897 -o D:\vllm-lab\downloads\ubuntu.wsl $d.Amd64Url.Url
-   (Get-FileHash D:\vllm-lab\downloads\ubuntu.wsl).Hash   # Verify against $d.Amd64Url.Sha256
-   wsl --install --from-file D:\vllm-lab\downloads\ubuntu.wsl --name Ubuntu-24.04 --location D:\vllm-lab\wsl\Ubuntu-24.04 --no-launch
+   curl.exe -L -x http://<proxy-host>:<port> -o <workspace-dir>\downloads\ubuntu.wsl $d.Amd64Url.Url
+   (Get-FileHash <workspace-dir>\downloads\ubuntu.wsl).Hash   # Verify against $d.Amd64Url.Sha256
+   wsl --install --from-file <workspace-dir>\downloads\ubuntu.wsl --name <distro> --location <workspace-dir>\wsl\<distro> --no-launch
    ```
-3. **Configure `%USERPROFILE%\.wslconfig`** (preserve any existing keys):
+3. **Configure `%USERPROFILE%\.wslconfig`** (preserve any existing keys; size `memory` to ~65–75% of host RAM):
    ```ini
    [wsl2]
    memory=12GB
    swap=16GB
    networkingMode=mirrored
+
+   [experimental]
+   hostAddressLoopback=true
    ```
    Run `wsl --shutdown` for changes to take effect.
 4. **Provision Ubuntu via `scripts/adapters/win-wsl/setup-ubuntu.sh`** (as root):
@@ -53,7 +58,7 @@ Keep model caches inside the Linux filesystem (`~/.cache/modelscope` or `~/.cach
 | `RuntimeError: Failed to find C compiler` | Triton JIT compiles kernels via `gcc` | `apt install build-essential python3.12-dev` |
 | Windows `localhost:8000` refused while WSL `127.0.1.1:8000` works | Hyper-V firewall defaults `DefaultInboundAction=Block` | User runs `fix-access.ps1` as Administrator (`New-NetFirewallHyperVRule` for TCP 8000) |
 | Piped `bash -s` from PS 5.1 fails on line 1 (`\ufeffset: command not found`) | PS 5.1 sends UTF-8 BOM on stdin | `$OutputEncoding = [Text.UTF8Encoding]::new($false)` |
-| `/mnt/c` & `/mnt/d` missing (`UtilConnectVsock ... 50002 failed 110`) | WSL cold-started from restricted agent token fails 9p socket | Run `wsl --shutdown` and launch Ubuntu once from user's own terminal / Start menu; set `appendWindowsPath=false` to eliminate `Failed to translate` noise |
+| `/mnt/c` & `/mnt/<drive>` missing (`UtilConnectVsock ... 50002 failed 110`) | WSL cold-started from restricted agent token fails 9p socket | Run `wsl --shutdown` and launch Ubuntu once from user's own terminal / Start menu; set `appendWindowsPath=false` to eliminate `Failed to translate` noise |
 | `pkill -f 'vllm serve'` kills caller shell | `pgrep`/`pkill -f` matches its own cmdline | Use bracket trick `'[v]llm serve'` |
 | `setsid nohup` server vanishes seconds later | WSL auto-terminates idle distro with no attached `wsl.exe` | Keep `wsl.exe` running via Windows Task Scheduler (`conhost.exe --headless wsl.exe ... ~/.vllm-serve.sh`), detached from terminals and agent process trees |
 | After switching models on same port, WSL `127.0.1.1:8000` works but Windows `localhost:8000` is unreachable | `mirrored` loopback port forwarding did not refresh on rapid restart | Run `wsl --shutdown` once, then `start` again |

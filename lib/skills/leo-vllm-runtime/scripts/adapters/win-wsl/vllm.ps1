@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-  在 Windows 上管理 WSL 中的 vLLM 常驻服务（start / stop / status / test / logs / autostart-on / autostart-off）。
-  通过 Windows 任务计划程序（LeoVllmRuntime）无窗口托管运行，脱离终端与 Agent 进程树，随时启停。
+  Manage a persistent WSL2 vLLM server on Windows (start / stop / status / test / logs / autostart-on / autostart-off).
+  Runs detached via Windows Task Scheduler (conhost.exe --headless), surviving terminal closes and agent restarts.
 .EXAMPLE
   .\vllm.ps1 start
   .\vllm.ps1 start -Model Qwen/Qwen2.5-3B-Instruct-AWQ -MaxLen 2048 -GpuUtil 0.9 -Extra "--quantization awq --enforce-eager"
@@ -17,15 +17,38 @@ param(
     [double]$GpuUtil = 0.85,
     [int]$Port = 8000,
     [string]$Extra = '--enforce-eager',
-    [string]$Distro = 'Ubuntu-24.04',
-    [string]$User = $env:USERNAME.ToLower(),
+    [string]$Distro = '',
+    [string]$User = '',
     [int]$TimeoutSec = 600,
     [string]$TaskName = 'LeoVllmRuntime',
     [switch]$Autostart
 )
 $ErrorActionPreference = 'Stop'
 $env:WSL_UTF8 = '1'
-Push-Location $env:SystemDrive\   # 避免 WSL 翻译当前目录失败
+Push-Location $env:SystemDrive\   # Avoid WSL cwd translation failures
+
+function Resolve-WslDistro {
+    if ($Distro) { return $Distro }
+    if ($env:VLLM_WSL_DISTRO) { return $env:VLLM_WSL_DISTRO }
+    $list = @(wsl.exe -l -q 2>$null | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^docker-desktop' })
+    $u = $list | Where-Object { $_ -like 'Ubuntu*' } | Select-Object -First 1
+    if ($u) { return $u }
+    if ($list.Count -gt 0) { return $list[0] }
+    throw 'No WSL distribution found. Install one (e.g. Ubuntu-24.04) first.'
+}
+
+function Resolve-WslUser([string]$targetDistro) {
+    if ($User) { return $User }
+    if ($env:VLLM_WSL_USER) { return $env:VLLM_WSL_USER }
+    $ErrorActionPreference = 'Continue'
+    $detected = (wsl.exe -d $targetDistro -- whoami 2>$null | ForEach-Object { "$_" } | Where-Object { $_ -notmatch 'Failed to translate' } | Select-Object -First 1)
+    if ($detected -and $detected.Trim()) { return $detected.Trim() }
+    return $env:USERNAME.ToLower()
+}
+
+try {
+$Distro = Resolve-WslDistro
+$User = Resolve-WslUser $Distro
 if (-not $Name) { $Name = ($Model.Split('/')[-1]).ToLower() }
 $Base = "http://localhost:$Port"
 
@@ -40,8 +63,8 @@ function Test-Health {
 function Write-ServeScript {
     $script = @"
 #!/usr/bin/env bash
-. ~/.vllm-lab.env
-. ~/vllm-env/bin/activate
+[ -f ~/.vllm-lab.env ] && . ~/.vllm-lab.env
+[ -f ~/vllm-env/bin/activate ] && . ~/vllm-env/bin/activate
 cd ~
 exec vllm serve '$Model' --served-model-name '$Name' --max-model-len $MaxLen --gpu-memory-utilization $GpuUtil --host 0.0.0.0 --port $Port $Extra > ~/vllm-serve.log 2>&1
 "@ -replace "`r",""
@@ -68,11 +91,10 @@ function Stop-VllmAll {
     return ($left -join "`n")
 }
 
-try {
 switch ($Action) {
     'start' {
         if (Test-Health) {
-            Write-Host "vLLM 已在运行：$Base" -ForegroundColor Yellow
+            Write-Host "vLLM already running: $Base" -ForegroundColor Yellow
             curl.exe -s --noproxy '*' "$Base/v1/models"; Write-Host ""
             return
         }
@@ -85,32 +107,32 @@ switch ($Action) {
             Start-ScheduledTask -TaskName $TaskName
         } catch {
             $useTaskScheduler = $false
-            Write-Warning "任务计划程序注册失败，回退为隐藏进程模式：$_"
+            Write-Warning "Task Scheduler registration failed; falling back to hidden wsl.exe: $_"
             Start-Process wsl.exe -WindowStyle Hidden -ArgumentList @('-d', $Distro, '-u', $User, '--cd', '/', '--', 'bash', '~/.vllm-serve.sh')
         }
-        Write-Host "启动中：$Model（首次会从 ModelScope 下载模型）..." -ForegroundColor Cyan
+        Write-Host "Starting $Model in $Distro (first run downloads weights)..." -ForegroundColor Cyan
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $loopbackResetDone = $false
         $wslReadyMisses = 0
         while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
             Start-Sleep 5
             if (Test-Health) {
-                $mode = if ($useTaskScheduler) { "常驻托管:$TaskName" } else { "隐藏进程" }
-                Write-Host "就绪（$([int]$sw.Elapsed.TotalSeconds)s，$mode）：$Base/v1  模型名：$Name" -ForegroundColor Green
+                $mode = if ($useTaskScheduler) { "task:$TaskName" } else { "hidden-proc" }
+                Write-Host "Ready ($([int]$sw.Elapsed.TotalSeconds)s, $mode): $Base/v1  model=$Name" -ForegroundColor Green
                 return
             }
             $alive = Invoke-Wsl "pgrep -f '[v]llm serve' >/dev/null && echo y || echo n"
             if ($alive -notcontains 'y') {
-                Write-Host "启动失败，日志尾部：" -ForegroundColor Red
+                Write-Host 'Startup failed. Log tail:' -ForegroundColor Red
                 Invoke-Wsl "grep -E 'Error|error|OOM|out of memory|Traceback' ~/vllm-serve.log | tail -15"
                 exit 1
             }
-            # 若 WSL 内部已就绪但 Windows localhost 仍不通，说明 mirrored 端口转发需重置
+            # Self-heal stale mirrored loopback forwarding when WSL internal port is ready but Windows localhost is unreachable
             $wslHealth = (Invoke-Wsl "curl -s --noproxy '*' -m 2 -o /dev/null -w '%{http_code}' http://127.0.1.1:$Port/health") -join ''
             if ($wslHealth -eq '200' -and -not $loopbackResetDone) {
                 $wslReadyMisses++
                 if ($wslReadyMisses -ge 2) {
-                    Write-Host "检测到 WSL 端口转发未刷新，自动重置 WSL 网络后重拉..." -ForegroundColor Yellow
+                    Write-Host 'Detected stale WSL localhost forwarding; resetting WSL network...' -ForegroundColor Yellow
                     $loopbackResetDone = $true
                     Stop-VllmAll | Out-Null
                     wsl.exe --shutdown
@@ -120,7 +142,7 @@ switch ($Action) {
                 }
             }
         }
-        Write-Host "超时，用 .\vllm.ps1 logs 查看" -ForegroundColor Red; exit 1
+        Write-Host 'Startup timed out; inspect logs with: vllm.ps1 logs' -ForegroundColor Red; exit 1
     }
     'stop' {
         $res = Stop-VllmAll
@@ -130,28 +152,28 @@ switch ($Action) {
         $hasScript = (Invoke-Wsl "[ -f ~/.vllm-serve.sh ] && echo y || echo n") -join ''
         if ($hasScript -ne 'y') { Write-ServeScript }
         Register-VllmTask -withLogonTrigger:$true
-        Write-Host "已开启开机登录自启（任务：$TaskName，可用 .\vllm.ps1 autostart-off 关闭）" -ForegroundColor Green
+        Write-Host "Autostart enabled at logon (task=$TaskName)." -ForegroundColor Green
     }
     'autostart-off' {
         $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
         if ($t) { Register-VllmTask -withLogonTrigger:$false }
-        Write-Host "已关闭开机登录自启（保留手动 .\vllm.ps1 start / stop）" -ForegroundColor Yellow
+        Write-Host "Autostart disabled (manual start/stop still works)." -ForegroundColor Yellow
     }
     'status' {
         $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
         $taskInfo = if ($t) {
-            $auto = if ($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }) { '自启:开' } else { '自启:关' }
-            "$TaskName=$($t.State) ($auto)"
-        } else { "$TaskName=未注册" }
+            $auto = if ($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }) { 'autostart:on' } else { 'autostart:off' }
+            "$TaskName=$($t.State) ($auto, distro=$Distro)"
+        } else { "$TaskName=unregistered (distro=$Distro)" }
         if (Test-Health) {
-            Write-Host "运行中：$Base  [$taskInfo]" -ForegroundColor Green
+            Write-Host "Running: $Base  [$taskInfo]" -ForegroundColor Green
             curl.exe -s --noproxy '*' "$Base/v1/models"; Write-Host ""
-        } else { Write-Host "未运行  [$taskInfo]" -ForegroundColor Yellow }
+        } else { Write-Host "Stopped  [$taskInfo]" -ForegroundColor Yellow }
         Invoke-Wsl "nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu --format=csv,noheader"
     }
     'test' {
         $m = (curl.exe -s --noproxy '*' -m 5 "$Base/v1/models" | ConvertFrom-Json).data[0].id
-        $body = @{ model = $m; messages = @(@{ role = 'user'; content = '用两句话介绍一下你自己' }); max_tokens = 200 } | ConvertTo-Json -Depth 5 -Compress
+        $body = @{ model = $m; messages = @(@{ role = 'user'; content = 'Introduce yourself in two short sentences.' }); max_tokens = 200 } | ConvertTo-Json -Depth 5 -Compress
         $tmp = Join-Path $env:TEMP 'vllm-test.json'
         [IO.File]::WriteAllText($tmp, $body, [Text.UTF8Encoding]::new($false))
         $sw = [Diagnostics.Stopwatch]::StartNew()

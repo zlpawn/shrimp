@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在 WSL Ubuntu 内以 root 运行：安装 vLLM 运行环境
-# 用法（Windows 侧）：wsl -d Ubuntu-24.04 -u root -- bash /path/to/setup-ubuntu.sh <user> <proxy-or-empty>
-# 例：bash setup-ubuntu.sh vllm http://127.0.0.1:7897
+# 用法（Windows 侧）：wsl -d <distro> -u root -- bash /path/to/setup-ubuntu.sh <user> <proxy-or-empty>
+# 例：bash setup-ubuntu.sh vllm http://127.0.0.1:7890
 set -euo pipefail
 U="${1:-vllm}"
 PROXY="${2:-}"
