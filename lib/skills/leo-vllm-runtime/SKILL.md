@@ -44,10 +44,11 @@ node <skill-dir>/scripts/leo_vllm_runtime.mjs test --json
 node <skill-dir>/scripts/leo_vllm_runtime.mjs deploy --model Qwen/Qwen2.5-3B-Instruct-AWQ --max-len 2048 --gpu-util 0.9 --verify --json
 node <skill-dir>/scripts/leo_vllm_runtime.mjs switch --model Qwen/Qwen2.5-1.5B-Instruct --json
 
-# 6. Low-level lifecycle (start / stop / logs)
+# 6. Low-level lifecycle (start / stop / logs / optional autostart)
 node <skill-dir>/scripts/leo_vllm_runtime.mjs start --model Qwen/Qwen2.5-1.5B-Instruct --max-len 4096 --gpu-util 0.85
 node <skill-dir>/scripts/leo_vllm_runtime.mjs logs --lines 40
 node <skill-dir>/scripts/leo_vllm_runtime.mjs stop
+node <skill-dir>/scripts/leo_vllm_runtime.mjs autostart on   # optional: auto-start last served model at Windows logon (off by default)
 ```
 
 Pass `--adapter <id>` to override auto-detection, and `--port <n>` / `--url <base>` for custom ports or remote endpoints.

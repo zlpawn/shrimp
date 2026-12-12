@@ -55,7 +55,7 @@ Keep model caches inside the Linux filesystem (`~/.cache/modelscope` or `~/.cach
 | Piped `bash -s` from PS 5.1 fails on line 1 (`\ufeffset: command not found`) | PS 5.1 sends UTF-8 BOM on stdin | `$OutputEncoding = [Text.UTF8Encoding]::new($false)` |
 | `/mnt/c` & `/mnt/d` missing (`UtilConnectVsock ... 50002 failed 110`) | WSL cold-started from restricted agent token fails 9p socket | Run `wsl --shutdown` and launch Ubuntu once from user's own terminal / Start menu; set `appendWindowsPath=false` to eliminate `Failed to translate` noise |
 | `pkill -f 'vllm serve'` kills caller shell | `pgrep`/`pkill -f` matches its own cmdline | Use bracket trick `'[v]llm serve'` |
-| `setsid nohup` server vanishes seconds later | WSL auto-terminates idle distro with no attached `wsl.exe` | Keep a hidden `wsl.exe` foreground process holding `exec vllm serve ...` |
+| `setsid nohup` server vanishes seconds later | WSL auto-terminates idle distro with no attached `wsl.exe` | Keep `wsl.exe` running via Windows Task Scheduler (`conhost.exe --headless wsl.exe ... ~/.vllm-serve.sh`), detached from terminals and agent process trees |
 | After switching models on same port, WSL `127.0.1.1:8000` works but Windows `localhost:8000` is unreachable | `mirrored` loopback port forwarding did not refresh on rapid restart | Run `wsl --shutdown` once, then `start` again |
 | `CUDA out of memory` on 6 GB GPU | Context / weights exceed 6 GB budget | Lower `--max-model-len` (4096 → 2048), use `--enforce-eager`, switch to 1.5B FP16 or 3B AWQ, close GPU apps |
 | `pin_memory` / `FlashInfer disabled` warnings | Normal on WSL2 without `nvcc` | Safe to ignore |
