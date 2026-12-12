@@ -105,16 +105,50 @@ gemini-api models get <id> -o json --jq '{name,displayName,description,thinking,
 
 用户还没选定，也没说沿用时，不要发调用请求。
 
-## 6. 交接
+## 6. 输出目录与配置持久化（参考 `leo-codex-imagine`）
 
-读取第 3 节的官方 `SKILL.md`，只按那份文件执行。传给它的选择只有：
+本 skill 采用与 `leo-codex-imagine` 一致的轻量目录结构与持久化配置：
+
+```text
+leo-gemini-api-cli/
+├── SKILL.md
+└── scripts/
+    └── config.mjs   # ~/.shrimp/skills/leo-gemini-api-cli/config.json (0600) 读写与落盘路径解析
+```
+
+* **配置文件**：`~/.shrimp/skills/leo-gemini-api-cli/config.json`（权限 `0600`）
+* **默认输出根目录**：`~/素材/imagine`（支持 `~` 自动展开为当前用户家目录；未配置本文件时，会依次尝试复用 `~/.shrimp/skills/leo-imagine-router/config.json` 的 `output_dir`，最后兜底 `~/素材/imagine`）
+* **配置结构**：
+  ```json
+  {
+    "output_dir": "~/素材/imagine",
+    "folder_structure": "flat"
+  }
+  ```
+  `folder_structure` 默认为 `flat`（直接落在 `output_dir` 下，与 `leo-codex-imagine` 一致）；也支持设为 `date`（按 `YYYY-MM-DD` 建子目录）。
+* **路径解析与管理**（执行产图、SVG 分层、音频、音乐、视频、转写等落盘任务前运行）：
+  ```bash
+  # 查看当前配置与实际展开后的目录
+  node <skillDir>/scripts/config.mjs get
+  # 修改并持久化默认输出目录（若用户明确要求改默认目录时使用）
+  node <skillDir>/scripts/config.mjs set --output-dir "<path>"
+  # 解析单文件落盘路径（或加 --bundle 解析多文件目录，如 svg_layering）
+  node <skillDir>/scripts/config.mjs resolve --topic "<主题>" --ext png --mkdir
+  node <skillDir>/scripts/config.mjs resolve --topic "<主题>" --bundle --mkdir
+  ```
+* 用户在对话中临时指定了目录时，通过 `--output-dir "<path>"` 优先使用该目录；仅当用户要求记住新目录时才调用 `config.mjs set` 回写持久化。
+
+## 7. 交接
+
+读取第 3 节的官方 `SKILL.md`，只按那份文件执行。传给它的选择包括：
 
 - 模型 id
 - 用户选了思考档位时，`generation_config.thinking_level`
 - 用户选了摘要时，`generation_config.thinking_summaries`
+- 涉及文件产出时，先由第 6 节的 `scripts/config.mjs resolve` 计算落盘路径（`outArg`），再按官方 `SKILL.md` 的输出方式写入该目标，避免散落在当前仓库或临时目录。
 
 官方 skill 已说明 `--body` 可以带 `generation_config`。按它的合并方式传入上述字段。官方 skill 没写到的参数，先看对应子命令的 `--help`，不要在本 skill 里补调用说明。
 
-## 7. 只做安装时怎么回报
+## 8. 只做安装时怎么回报
 
 报告二进制路径、本地版本、最新发布标签、官方 skill 的写入路径，以及 `whoami` 的来源标签。不要附带选择卡。
