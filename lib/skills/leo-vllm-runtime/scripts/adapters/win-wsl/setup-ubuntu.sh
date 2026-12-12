@@ -21,11 +21,13 @@ H="/home/$U"
 {
   if [ -n "$PROXY" ]; then
     echo "export http_proxy=$PROXY https_proxy=$PROXY"
-    echo "export no_proxy=localhost,127.0.0.1,127.0.1.1,.tsinghua.edu.cn,.modelscope.cn,.aliyuncs.com"
+    echo "export no_proxy=localhost,127.0.0.1,127.0.1.1,tsinghua.edu.cn,.tsinghua.edu.cn,modelscope.cn,.modelscope.cn,aliyuncs.com,.aliyuncs.com,hf-mirror.com,.hf-mirror.com"
+    echo 'export NO_PROXY="$no_proxy"'
   fi
   echo 'export UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple'
   echo 'export UV_HTTP_TIMEOUT=300'
   echo 'export VLLM_USE_MODELSCOPE=True'
+  echo 'export HF_ENDPOINT=https://hf-mirror.com'
   echo 'export PATH=$HOME/.local/bin:$PATH'
 } > "$H/.vllm-lab.env"
 grep -q vllm-lab.env "$H/.bashrc" || echo '. ~/.vllm-lab.env' >> "$H/.bashrc"
