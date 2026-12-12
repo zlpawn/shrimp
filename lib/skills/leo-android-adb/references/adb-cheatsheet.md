@@ -32,9 +32,10 @@
 | 命令 | 说明 |
 |---|---|
 | `emulator -list-avds` | 列出所有 AVD |
-| `emulator -avd <名称> &` | 后台启动模拟器 |
-| `emulator -avd <名称> -no-snapshot-load` | 冷启动（不用快照） |
-| `emulator -avd <名称> -no-window` | 无界面启动 |
+| `emulator -avd <名称> -gpu host -no-audio -no-boot-anim &` | 推荐启动：硬件 GPU 加速、关音频和开机动画、走快照热启动 |
+| `emulator -avd <名称> -gpu host -no-snapshot-load` | 冷启动（仅排错或快照损坏时使用） |
+| `emulator -avd <名称> -gpu host -no-audio -no-boot-anim -no-window &` | 无界面后台启动（纯 Agent 自动化省资源） |
+| `adb shell settings put global window_animation_scale 0` | 关闭窗口动画（配合 `transition_animation_scale 0`、`animator_duration_scale 0`） |
 | `avdmanager list avd` | 列出 AVD 详情 |
 | `echo no \| avdmanager create avd -n <名> -k "system-images;android-35;default;arm64-v8a" -d pixel_7 --force` | 创建 AVD |
 
@@ -98,10 +99,13 @@
 ## 常用组合套路
 
 ```bash
-# 完整启动 + 本地联调 + 精准点击 + 增量日志闭环
-emulator -avd pixel_test -no-snapshot-load &
+# 完整启动 + 关动画 + 本地联调 + 精准点击 + 增量日志闭环
+emulator -avd pixel_test -gpu host -no-audio -no-boot-anim &
 adb wait-for-device
 adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo BOOTED'
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
 adb reverse tcp:8080 tcp:8080
 
 adb install -r app.apk

@@ -43,10 +43,17 @@ adb devices          # 是否有已连接的模拟器/真机
 yes | sdkmanager --sdk_root="$HOME/android-sdk" --licenses
 sdkmanager --sdk_root="$HOME/android-sdk" --install \
   "platform-tools" "emulator" "system-images;android-35;default;arm64-v8a" "platforms;android-35"
-# ③ 创建 AVD（管道喂入 no 跳过自定义硬件交互）
+# ③ 创建 AVD（管道喂入 no 跳过自定义硬件交互；优先用纯净 default 镜像，避免 Play Store 后台耗资源）
 echo no | avdmanager create avd -n pixel_test \
   -k "system-images;android-35;default;arm64-v8a" -d pixel_7 --force
-# ④ 追加到 ~/.zshrc（勿覆盖已有内容）：
+# ④ 调优 AVD 性能（avdmanager 默认 RAM 仅 1.5–2GB 且可能关闭 GPU 加速，详见 pitfalls.md §16）
+#    编辑 ~/.android/avd/pixel_test.avd/config.ini，写入或更新：
+#    hw.ramSize=4096          # 16GB 宿主机推荐 4096；避免过大触发宿主机 Swap
+#    hw.cpu.ncore=4
+#    hw.gpu.enabled=yes
+#    hw.gpu.mode=host         # 强制走宿主机 GPU 硬件加速
+#    disk.dataPartition.size=8192M
+# ⑤ 追加到 ~/.zshrc（勿覆盖已有内容）：
 #    export ANDROID_HOME="$HOME/android-sdk"
 #    export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 ```
@@ -56,9 +63,15 @@ echo no | avdmanager create avd -n pixel_test \
 ### 3. 启动模拟器并等待开机
 
 ```bash
-emulator -avd <avd名> -no-snapshot-load &     # 后台启动，桌面弹出手机窗口（无界面加 -no-window）
+# 推荐：宿主机 GPU 加速 + 关闭音频与开机动画（走快照热启动；仅排错或异常时加 -no-snapshot-load，纯后台自动化可加 -no-window）
+emulator -avd <avd名> -gpu host -no-audio -no-boot-anim &
 adb wait-for-device                            # 等 adb 连上
-adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo BOOTED'  # 等系统开机完成（首次 1–2 分钟）
+adb shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 2; done; echo BOOTED'  # 等系统开机完成（首次冷启动 1–2 分钟）
+
+# 首次开机后执行一次即可持久化关闭系统过渡动画（明显减轻卡顿，并降低 uiautomator dump 超时率）
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
 ```
 
 ### 4. 安装与启动 App（含本地后端联调准备）

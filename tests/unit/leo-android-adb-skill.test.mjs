@@ -57,13 +57,18 @@ test("leo-android-adb contract: SKILL.md, references, package.json, and managed-
   assert.ok(skill.includes("adb reverse"));
   assert.ok(skill.includes("--clear-log"));
   assert.ok(skill.includes("--norm"));
+  assert.ok(skill.includes("hw.gpu.mode=host"));
+  assert.ok(skill.includes("-gpu host"));
+  assert.ok(skill.includes("window_animation_scale 0"));
   assert.ok(cheatsheet.includes("adb reverse"));
   assert.ok(cheatsheet.includes("adb logcat -c"));
   assert.ok(cheatsheet.includes("10.0.2.2"));
+  assert.ok(cheatsheet.includes("-gpu host -no-audio -no-boot-anim"));
   assert.ok(pitfalls.includes("§12"));
   assert.ok(pitfalls.includes("§13"));
   assert.ok(pitfalls.includes("§14"));
   assert.ok(pitfalls.includes("§15"));
+  assert.ok(pitfalls.includes("§16"));
 
   assert.equal(pkg.name, "leo-android-adb");
   assert.equal(pkg.type, "module");

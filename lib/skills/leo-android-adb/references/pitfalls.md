@@ -141,3 +141,35 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 - 先直接试跑 `sdkmanager --version`；若正常则无需额外折腾。
 - 若报 JVM 版本不兼容，可用 Homebrew 安装 `openjdk@17`，仅在执行 `sdkmanager` / `avdmanager` 时临时指定 `JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"`，不影响系统默认 JDK。
 
+## §16 模拟器卡顿 / 掉帧：默认 AVD 配置过低与软件渲染
+
+**现象**：模拟器启动慢、滑动掉帧、点开大型商业 App（200MB+）时一顿一顿，甚至伴随频繁 ANR 或 `uiautomator dump` 超时。
+
+**常见根因**：
+1. `avdmanager create avd` 生成的 `~/.android/avd/<名>.avd/config.ini` 默认 RAM 仅 1.5–2GB，且 `hw.gpu.enabled` 可能为 `no`（退化为 CPU 软渲染 `swiftshader`）。
+2. 每次都加 `-no-snapshot-load` 强制冷启动，开机后前 1–2 分钟系统在后台跑 `dex2oat` 与索引服务。
+3. 使用了带 Google Play 的重镜像（`google_apis_playstore`），GMS 常驻后台吃 CPU/内存；或在 Apple Silicon Mac 上误用了 `x86_64` 镜像。
+4. 默认开启系统过渡动画；或在 16GB 内存宿主机上同时开着 IDE、后端服务、Docker 与高配模拟器触发 Swap。
+
+**解法**：
+1. 选纯净 `system-images;android-35;default;arm64-v8a` 镜像，并调优 `~/.android/avd/<名>.avd/config.ini`：
+   ```ini
+   hw.ramSize=4096
+   hw.cpu.ncore=4
+   hw.gpu.enabled=yes
+   hw.gpu.mode=host
+   disk.dataPartition.size=8192M
+   ```
+   （16GB 宿主机推荐固定 4GB RAM + 4 核，不要贪大给 8GB 以免把宿主机挤进 Swap）
+2. 日常启动走快照热启动并开启宿主机 GPU 加速、关闭音频与开机动画（纯自动化可加 `-no-window`）：
+   ```bash
+   emulator -avd <名> -gpu host -no-audio -no-boot-anim &
+   ```
+3. 首次开机后持久化关闭 3 项系统动画（顺便减少 `uiautomator dump` 报 `could not get idle state`）：
+   ```bash
+   adb shell settings put global window_animation_scale 0
+   adb shell settings put global transition_animation_scale 0
+   adb shell settings put global animator_duration_scale 0
+   ```
+
+
