@@ -1023,6 +1023,29 @@
       "requiresDaemon": false,
       "promoted": true,
       "managed": true
+    },
+    {
+      "id": "leo-vllm-runtime",
+      "name": "leo-vllm-runtime",
+      "title": "Leo vLLM 本地推理运行时",
+      "summary": "跨平台可扩展的本地 vLLM 推理运行时技能，覆盖硬件显存评估、Windows WSL2 / 原生 Linux 部署、OpenAI 兼容服务启停与健康测速，并预留 Docker/macOS/远程 SSH 扩展口。",
+      "category": "development",
+      "categoryLabel": "开发工程",
+      "icon": "🚀",
+      "featured": true,
+      "tags": [
+        "vllm",
+        "wsl2",
+        "local-llm",
+        "inference",
+        "openai-compatible",
+        "cuda",
+        "gpu",
+        "本地部署"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
     }
   ]
 }

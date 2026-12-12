@@ -1,0 +1,13 @@
+{
+  "name": "leo-vllm-runtime",
+  "version": "0.1.0",
+  "description": "跨平台可扩展的本地 vLLM 推理运行时技能：硬件评估、环境部署、服务启停、健康检查、推理测速与多 OS 适配器契约",
+  "type": "module",
+  "bin": {
+    "leo-vllm-runtime": "./scripts/leo_vllm_runtime.mjs"
+  },
+  "scripts": {
+    "check": "node --check scripts/leo_vllm_runtime.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
