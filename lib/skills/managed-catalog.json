@@ -1000,6 +1000,29 @@
       "requiresDaemon": false,
       "promoted": true,
       "managed": true
+    },
+    {
+      "id": "leo-android-adb",
+      "name": "leo-android-adb",
+      "title": "Leo Android ADB 模拟器自动化",
+      "summary": "纯 adb CLI 与零依赖 Set-of-Mark 控件分析脚本：从零搭建 Android 模拟器、安装启动 APK、标号截图精准点击与输入校验、本地后端接口联调（adb reverse）及增量 logcat 排查。",
+      "category": "development",
+      "categoryLabel": "开发工程",
+      "icon": "📱",
+      "featured": false,
+      "tags": [
+        "android",
+        "adb",
+        "apk",
+        "emulator",
+        "ui-automation",
+        "logcat",
+        "模拟器",
+        "安卓调试"
+      ],
+      "requiresDaemon": false,
+      "promoted": true,
+      "managed": true
     }
   ]
 }

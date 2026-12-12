@@ -98,7 +98,46 @@ adb install <apk路径>
 ```bash
 # Android SDK (added by ...)
 export ANDROID_HOME="$HOME/android-sdk"
-export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 ```
 
 注意：已开着的终端不会自动生效，需 `source ~/.zshrc` 或重开。
+
+---
+
+## §12 纯截图盲猜坐标：给 Agent 截图却点不进具体页面
+
+**现象**：用户直接把页面截图交给 Agent 要求“点进 XX 页面”，Agent 凭肉眼从截图估一个 `(x, y)` 执行 `adb shell input tap`，结果毫无反应或点到旁边控件。
+
+**根因**：
+- 模型看到的图片经过缩放/压缩，目测坐标与设备真实分辨率（`adb shell wm size`）存在系统性偏差。
+- 实际页面中很多按钮没有 `resource-id`，文字在子 `TextView` 而 `clickable="true"` 在外层 `ViewGroup`，手工 `grep` 极易漏匹配或抓错层级。
+
+**解法**：
+- 严禁靠静态截图盲猜坐标。每次操作前运行 `node "$SKILL_DIR/scripts/ui_inspect.mjs" inspect`，自动聚合可点击父容器与子文本、生成带编号方框的 `annotated.png` 和 `elements.json`。
+- Agent 看 `annotated.png` 选定编号后，执行 `node "$SKILL_DIR/scripts/ui_inspect.mjs" tap --id <N>`（或 `--query`），并自动校验 `activityChanged` 与 `uiChanged`。
+
+## §13 动态页面：`uiautomator dump` 报 `ERROR: could not get idle state`
+
+**现象**：页面含轮播图、倒计时、视频、骨架屏或 Loading 动画时，`adb shell uiautomator dump /sdcard/ui.xml` 等待界面静止超时直接失败。
+
+**解法**：
+- `ui_inspect.mjs inspect` 已内置重试并自动降级为 `uiautomator dump --compressed /sdcard/ui.xml`（跳过无用布局节点、显著降低超时率）。
+- 若连续 3 次仍失败，脚本不会崩溃，会自动在 `annotated.png` 上叠加真实设备像素坐标网格；Agent 按网格刻度读出精确 `(x, y)` 后用 `tap --xy x,y` 点击，或等动画/加载结束后再 `inspect`。
+
+## §14 WebView / Flutter / 自绘 Canvas 页面拿不到内部节点
+
+**现象**：H5 活动页、内嵌 WebView、Flutter 或游戏画面在 `ui.xml` 中只暴露一个巨大的 `WebView` / `FlutterView` / `SurfaceView` 容器，内部按钮不在控件树中。
+
+**解法**：
+- `ui_inspect.mjs inspect` 检测到 `WebView` / `FlutterView` / `SurfaceView` 或提取元素少于 3 个时，会自动在 `annotated.png` 上绘制带像素刻度的坐标网格（也可手动加 `--grid`）。
+- 读网格精确坐标用 `tap --xy x,y`，或按相对比例用 `tap --norm 0.50,0.78`（脚本自动按 `wm size` 换算），并在点后校验页面变化；若连续两次点不进，检查是否被底部软键盘/弹窗遮挡或需要先滑动页面。
+
+## §15 JDK 版本与 `sdkmanager` / `avdmanager` 兼容性
+
+**现象**：本机默认 Java 是较新的 JDK（如 OpenJDK 23 / 25）或未配置 `JAVA_HOME` 时，部分旧版 Android `cmdline-tools` 里的 `sdkmanager` / `avdmanager` 可能启动报错或提示不支持的 JVM 参数。
+
+**解法**：
+- 先直接试跑 `sdkmanager --version`；若正常则无需额外折腾。
+- 若报 JVM 版本不兼容，可用 Homebrew 安装 `openjdk@17`，仅在执行 `sdkmanager` / `avdmanager` 时临时指定 `JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"`，不影响系统默认 JDK。
+

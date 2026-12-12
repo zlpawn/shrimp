@@ -1,6 +1,6 @@
 {
   "name": "leo-android-adb",
-  "version": "0.1.0",
-  "description": "Android 模拟器环境搭建与 adb CLI 自动化操作技能（截图、点击、输入、日志、APK 安装）",
+  "version": "0.2.0",
+  "description": "Android 模拟器环境搭建、Set-of-Mark 精准界面自动化、本地后端联调（adb reverse）与增量日志排查技能",
   "type": "module"
 }
