@@ -65,13 +65,12 @@ function Test-Health {
 }
 function Write-ServeScript {
     $launch = if ($Engine -eq 'sglang') {
-        "export SGLANG_USE_MODELSCOPE=true; exec python -m sglang.launch_server --model-path '$Model' --served-model-name '$Name' --context-length $MaxLen --mem-fraction-static $GpuUtil --host 0.0.0.0 --port $Port $Extra > $LogFile 2>&1"
+        "exec python -m sglang.launch_server --model-path '$Model' --served-model-name '$Name' --context-length $MaxLen --mem-fraction-static $GpuUtil --host 0.0.0.0 --port $Port $Extra > $LogFile 2>&1"
     } else {
         "exec vllm serve '$Model' --served-model-name '$Name' --max-model-len $MaxLen --gpu-memory-utilization $GpuUtil --host 0.0.0.0 --port $Port $Extra > $LogFile 2>&1"
     }
     $script = @"
 #!/usr/bin/env bash
-[ -f ~/.vllm-lab.env ] && . ~/.vllm-lab.env
 [ -f ~/.leo-inference.env ] && . ~/.leo-inference.env
 [ -f $Venv/bin/activate ] && . $Venv/bin/activate
 cd ~

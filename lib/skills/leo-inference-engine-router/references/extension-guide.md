@@ -10,6 +10,9 @@ Every adapter registered in `createEngineRegistry()` implements:
 {
   id: "llamacpp",            // stable CLI identifier (--engine <id>)
   defaultPort: 8080,
+  defaultModel: "qwen2.5:3b",// default model if --model is omitted
+  supportsMultiModel: false, // true if engine switches models without stopping process
+  usesRawModelName: false,   // true if API model ID stays raw (e.g. Ollama tags) instead of alias
   healthPath: "/health",     // endpoint returning 2xx when ready
   supports: ["win32", "darwin", "linux"],
 

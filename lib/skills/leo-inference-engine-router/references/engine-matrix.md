@@ -23,7 +23,7 @@
 
 ### Linux (Native)
 - **Ollama**: `curl -fsSL https://ollama.com/install.sh | sh`
-- **vLLM / SGLang**: Native `uv venv` + `uv pip install vllm` / `uv pip install --prerelease=allow "sglang[all]"` with `build-essential` and `python3.12-dev`. No WSL2 or Hyper-V firewall rules needed.
+- **vLLM / SGLang**: Native `uv venv` + `uv pip install vllm` / `uv pip install --prerelease=allow "sglang[all]"` with `build-essential` and `python3-dev`. No WSL2 or Hyper-V firewall rules needed.
 
 ## 3. MoE Models Trap (e.g. `Qwen4-35B-A3B`)
 

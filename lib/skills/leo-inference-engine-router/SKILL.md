@@ -9,8 +9,9 @@ Unified local LLM inference engine router and lifecycle manager across **Ollama*
 
 ## Core Contract
 
-1. **User-specified storage first (`init`)**: Never hardcode drive letters, directories, or proxy ports inside the skill. On first use, check whether `~/.shrimp/skills/leo-inference-engine-router/config.json` exists via `doctor --json` or `init --json`. If uninitialized, present the detected OS, drives/free space, GPU, and proxy to the user, let them specify `<workspace-dir>` (and optional Ollama `OLLAMA_MODELS` directory), and persist it with:
+1. **User-specified storage first (`init`)**: Never hardcode drive letters, directories, or proxy ports inside the skill. On first use, check whether `~/.shrimp/skills/leo-inference-engine-router/config.json` exists via `doctor --json` or `init --json`. If uninitialized, present the detected OS, drives/free space, GPU, and proxy to the user, let them specify `<workspace-dir>` (and optional `--ollama-models` or `--mirror global|cn`), and persist it with:
    `node <skill-dir>/scripts/router.mjs init --workspace "<user-dir>" --json`
+   On macOS/Linux, `<workspace-dir>` stores `ollama-models/`, `venvs/<engine>/`, `cache/{huggingface,modelscope}/`, and `logs/<engine>.log`. On Windows, it stores `ollama/`, `ollama-models/`, and `wsl/<distro>/ext4.vhdx`.
 2. **Route before installing (`route` / `doctor`)**: Evaluate hardware + intent first (details in [references/engine-matrix.md](references/engine-matrix.md)):
    - **Desktop chat / 6 GB VRAM running 7B–9B / CPU offload / quick Mac setup** → **`ollama`** (native Windows/macOS/Linux, GGUF, `:11434/v1`).
    - **Standard high-throughput OpenAI serving / quantization benchmarks** → **`vllm`** (Windows WSL2 / Linux native / macOS `vllm-metal`, `:8000/v1`).
@@ -25,7 +26,7 @@ Unified local LLM inference engine router and lifecycle manager across **Ollama*
 ```bash
 CLI="node <skill-dir>/scripts/router.mjs"
 
-# 1. First-time user storage initialization (asks user for --workspace if omitted)
+# 1. First-time user storage initialization (asks user for --workspace if omitted; use --mirror global outside China)
 $CLI init --json
 $CLI init --workspace "<user-chosen-dir>" --json
 
