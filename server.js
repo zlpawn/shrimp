@@ -270,18 +270,6 @@ function sleep(ms) {
 }
 const GATEWAY_API_KEY = process.env.GATEWAY_API_KEY || "";
 const CONFIGURED_API_KEY_SENTINEL = "all";
-const ARK_API_KEY = process.env.ARK_API_KEY || "";
-const ARK_AUTH_SCHEME = (process.env.ARK_AUTH_SCHEME || "bearer").toLowerCase();
-const ARK_MODEL = process.env.ARK_MODEL || "";
-const ARK_BASE_URL = trimRight(
-  process.env.ARK_BASE_URL || "https://ark.cn-beijing.volces.com/api/plan",
-  "/",
-);
-const ARK_MESSAGES_URL = process.env.ARK_MESSAGES_URL || `${ARK_BASE_URL}/v1/messages`;
-const ARK_CODEX_BASE_URL = trimRight(
-  process.env.ARK_CODEX_BASE_URL || "https://ark.cn-beijing.volces.com/api/plan/v3",
-  "/",
-);
 const GATEWAY_CONFIG_FILE = resolveProjectPath(process.env.GATEWAY_CONFIG_FILE || "gateway.config.json");
 const GATEWAY_SECRETS_FILE = resolveProjectPath(
   process.env.GATEWAY_SECRETS_FILE ||
@@ -1211,8 +1199,6 @@ server.listen(LISTEN_PORT, LISTEN_HOST, () => {
     });
   }
 
-  console.log(`Ark Anthropic messages URL: ${ARK_MESSAGES_URL}`);
-  console.log(`Ark Codex/OpenAI URL: ${ARK_CODEX_BASE_URL}`);
   console.log(`Official Anthropic messages URL: ${ANTHROPIC_MESSAGES_URL}`);
   console.log(`Gateway config: ${fs.existsSync(GATEWAY_CONFIG_FILE) ? GATEWAY_CONFIG_FILE : "not found"}`);
   console.log(`Providers: ${_allEndpoints.map(e => e.name).join(", ")}`);
@@ -3232,7 +3218,7 @@ if (reqPath === "/v1/config/secret" && req.method === "GET") {
       process_id: process.pid,
       instance_id: process.env.GATEWAY_INSTANCE_ID || null,
       client: context.client,
-      upstream: isOpenAIClient(context.client) ? ARK_CODEX_BASE_URL : ARK_MESSAGES_URL,
+      upstream: null,
       protocol: isOpenAIClient(context.client) ? "openai-compatible" : "anthropic-messages",
       models: healthModels,
     });
@@ -5190,7 +5176,7 @@ async function forwardAnthropicMessages(body, clientReq, clientRes, context) {
 
 async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, context, signal) {
   const requestedModel = body.model;
-  const route = resolveAnthropicRoute(requestedModel, context.client);
+  const route = resolveAnthropicRoute(requestedModel, context.client, clientReq);
   markRequestTokenUsage(clientReq, {
     context,
     route,
@@ -5504,9 +5490,7 @@ async function forwardAnthropicMessagesResolved(body, clientReq, clientRes, cont
       ? await fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", upstreamBody, clientReq, signal)
       : route.provider
         ? await fetchConfiguredAnthropic(route.provider, upstreamBody, clientReq, signal)
-        : route.kind === "official"
-          ? await fetchOfficialAnthropic(upstreamBody, clientReq)
-          : await fetchArkAnthropic(upstreamBody, clientReq);
+        : await fetchOfficialAnthropic(upstreamBody, clientReq);
   if (route.provider) {
     upstream = await maybeRetryAfterImageError({
       upstream,
@@ -5639,11 +5623,14 @@ async function forwardOpenAIChatCompletionsResolved(body, clientReq, clientRes, 
   ).trim() || null;
   const route = resolveConfiguredModel(
     requestedModel,
-    ["anthropic", "openai-chat", "openai-responses", "grok", "antigravity", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"],
+    OPENAI_COMPATIBLE_ALLOWED_TYPES,
     context.client,
     preferredEndpointId,
   );
-  const resolvedModel = route?.upstream_model || resolveModel(requestedModel);
+  if (!route?.provider) {
+    throwUnresolvedRouteError(requestedModel, OPENAI_COMPATIBLE_ALLOWED_TYPES, context.client, clientReq, preferredEndpointId);
+  }
+  const resolvedModel = route.upstream_model || resolveModel(requestedModel);
   markRequestTokenUsage(clientReq, {
     context,
     route,
@@ -6018,13 +6005,11 @@ async function forwardOpenAIChatCompletionsResolved(body, clientReq, clientRes, 
   }
 
   let upstream =
-    route?.provider?.type === "anthropic"
+    route.provider.type === "anthropic"
       ? await fetchConfiguredAnthropic(route.provider, upstreamBody, clientReq)
-      : route?.provider?.type === "openai-responses"
+      : route.provider.type === "openai-responses"
         ? await fetchConfiguredOpenAI(route.provider, "/responses", upstreamBody, clientReq)
-        : route?.provider
-          ? await fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", upstreamBody, clientReq)
-      : await fetchArkOpenAI("/chat/completions", upstreamBody, clientReq);
+        : await fetchConfiguredOpenAI(route.provider, "/v1/chat/completions", upstreamBody, clientReq);
   if (route?.provider) {
     upstream = await maybeRetryAfterImageError({
       upstream,
@@ -6493,7 +6478,7 @@ async function forwardResolvedCodexResponse({
   // gpt-* models via fallback matching.
   let route = resolveConfiguredModelPrecise(
     requestedModel,
-    ["anthropic", "openai-chat", "openai-responses", "grok", "antigravity", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"],
+    OPENAI_COMPATIBLE_ALLOWED_TYPES,
     context.client,
   );
   if (!route && context.client === "codex" && isOfficialCodexModel(requestedModel)) {
@@ -6515,11 +6500,14 @@ async function forwardResolvedCodexResponse({
   if (!route) {
     route = resolveConfiguredModel(
       requestedModel,
-      ["anthropic", "openai-chat", "openai-responses", "grok", "antigravity", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"],
+      OPENAI_COMPATIBLE_ALLOWED_TYPES,
       context.client,
     );
   }
-  const resolvedModel = route?.upstream_model || resolveModel(requestedModel);
+  if (!route?.provider) {
+    throwUnresolvedRouteError(requestedModel, OPENAI_COMPATIBLE_ALLOWED_TYPES, context.client, clientReq);
+  }
+  const resolvedModel = route.upstream_model || resolveModel(requestedModel);
   markRequestTokenUsage(clientReq, {
     context,
     route,
@@ -6574,7 +6562,7 @@ async function forwardResolvedCodexResponse({
     resolved_model: resolvedModel || null,
     provider: route?.provider?.id || null,
     stream: Boolean(body.stream),
-    route: route?.provider?.id || "volcengine",
+    route: route?.provider?.id || null,
     gateway_web_search: Boolean(injectedSearch.injected),
   });
 
@@ -7138,16 +7126,14 @@ async function forwardResolvedCodexResponse({
     return;
   }
 
-  let upstream = route?.provider
-    ? await fetchConfiguredOpenAI(
-        route.provider,
-        "/responses",
-        upstreamBody,
-        clientReq,
-        signal,
-        !isOpenAIClient(context.client),
-    )
-    : await fetchArkOpenAI("/responses", upstreamBody, clientReq, signal);
+  let upstream = await fetchConfiguredOpenAI(
+    route.provider,
+    "/responses",
+    upstreamBody,
+    clientReq,
+    signal,
+    !isOpenAIClient(context.client),
+  );
   if (route?.provider) {
     upstream = await maybeRetryAfterImageError({
       upstream,
@@ -7411,38 +7397,12 @@ async function proxyOfficialCodexResponse(body, clientReq, clientRes, context, s
   }
 }
 
-async function fetchArkAnthropic(body, clientReq) {
-  const upstreamApiKey = getUpstreamApiKey(clientReq);
-  if (!upstreamApiKey) {
-    throw httpError(401, missingApiKeyMessage("ARK_API_KEY", clientReq));
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    try {
-      return await fetch(ARK_MESSAGES_URL, {
-        method: "POST",
-        headers: upstreamHeaders(clientReq, upstreamApiKey),
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-    } catch (error) {
-      const message = error?.name === "AbortError" ? "Timed out calling Ark" : `Failed to call Ark: ${error.message || error}`;
-      throw httpError(502, message);
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 async function fetchOfficialAnthropic(body, clientReq) {
   const auth = getOfficialAnthropicAuth(clientReq);
   if (!auth) {
     throw httpError(
       401,
-      "Official Anthropic auth is not available. Use Claude Code OAuth pass-through, set ANTHROPIC_API_KEY, or choose a mapped Volcengine model.",
+      "Official Anthropic auth is not available. Use Claude Code OAuth pass-through, set ANTHROPIC_API_KEY, or choose a configured endpoint model.",
     );
   }
 
@@ -7986,32 +7946,6 @@ async function fetchConfiguredAnthropic(provider, body, clientReq, signal) {
         error?.name === "AbortError"
           ? `Timed out calling provider ${provider.id}`
           : `Failed to call provider ${provider.id}: ${error.message || error}`;
-      throw httpError(502, message);
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function fetchArkOpenAI(path, body, clientReq, signal) {
-  const upstreamApiKey = getUpstreamApiKey(clientReq);
-  if (!upstreamApiKey) {
-    throw httpError(401, missingApiKeyMessage("ARK_API_KEY", clientReq));
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    try {
-      return await fetch(`${ARK_CODEX_BASE_URL}${path}`, {
-        method: "POST",
-        headers: openAIUpstreamHeaders(upstreamApiKey),
-        body: JSON.stringify(body),
-        signal: signal || controller.signal,
-      });
-    } catch (error) {
-      const message = error?.name === "AbortError" ? "Timed out calling Ark" : `Failed to call Ark: ${error.message || error}`;
       throw httpError(502, message);
     }
   } finally {
@@ -9112,39 +9046,6 @@ async function pipeResponsesUpstream(upstream, clientRes, {
   }
 }
 
-function upstreamHeaders(clientReq, upstreamApiKey) {
-  const headers = {
-    "Content-Type": "application/json",
-    "anthropic-version": clientReq.headers["anthropic-version"] || "2023-06-01",
-  };
-
-  if (clientReq.headers["anthropic-beta"]) {
-    headers["anthropic-beta"] = clientReq.headers["anthropic-beta"];
-  }
-
-  if (ARK_AUTH_SCHEME === "x-api-key") {
-    headers["x-api-key"] = upstreamApiKey;
-  } else {
-    headers.Authorization = `Bearer ${upstreamApiKey}`;
-  }
-
-  return headers;
-}
-
-function openAIUpstreamHeaders(upstreamApiKey) {
-  const headers = {
-    "Content-Type": "application/json",
-  };
-
-  if (ARK_AUTH_SCHEME === "x-api-key") {
-    headers["x-api-key"] = upstreamApiKey;
-  } else {
-    headers.Authorization = `Bearer ${upstreamApiKey}`;
-  }
-
-  return headers;
-}
-
 function getOfficialAnthropicAuth(req) {
   if (process.env.OFFICIAL_ANTHROPIC_API_KEY) {
     return { scheme: "x-api-key", value: process.env.OFFICIAL_ANTHROPIC_API_KEY };
@@ -9241,27 +9142,14 @@ function officialAnthropicHeaders(clientReq, auth) {
   return headers;
 }
 
-function getUpstreamApiKey(req) {
-  if (ARK_API_KEY) return ARK_API_KEY;
-  const passedKey = requestApiKey(req);
-  return isConfiguredApiKeySentinel(passedKey) ? "" : passedKey;
-}
-
-function missingApiKeyMessage(envName, req) {
-  const client = getRequestContext(req).client;
-  if (client === "codex") {
-    return `${envName} is not available to the gateway. For Codex, env_key reads a system environment variable, not this project's .env. Set ${envName} in your Windows/macOS/Linux environment, or put ${envName} in the gateway .env, or make the client send Authorization directly.`;
-  }
-  return `${envName} is not set. Put it in the gateway .env as ${envName}, or send it in the client Authorization / x-api-key header.`;
-}
-
 function missingProviderApiKeyMessage(provider, req) {
+  const label = provider.name ? `${provider.id} (${provider.name})` : provider.id;
   const keyName = provider.api_key_env || "the provider API key";
-  const client = getRequestContext(req).client;
+  const client = req ? getRequestContext(req).client : "";
   if (client === "codex" && provider.api_key_env) {
-    return `API key is not set for provider ${provider.id}. Codex env_key reads a system environment variable, not this project's .env. Set ${keyName} in your system environment, put it in the gateway .env, or make the client send Authorization directly.`;
+    return `API key is not set for provider ${label}. Codex env_key reads a system environment variable, not this project's .env. Set ${keyName} in your system environment, put it in the gateway .env, or make the client send Authorization directly.`;
   }
-  return `API key is not set for provider ${provider.id}. Set ${keyName} in the gateway .env, or pass it in the client Authorization / x-api-key header.`;
+  return `API key is not set for provider ${label}. Configure it in gateway.secrets.json (or the gateway panel), set ${keyName} in the gateway .env, or pass it in the client Authorization / x-api-key header.`;
 }
 
 function recordRequestTokenUsage(opts = {}) {
@@ -9486,16 +9374,14 @@ function resolveCapabilityForProtocol(model, protocol, client = null) {
     };
   }
 
-  const fallbackModel = resolveModel(model);
-  const fallbackProviderType = protocol === "anthropic_messages" ? "anthropic" : protocol === "openai_responses" ? "openai-responses" : "openai-chat";
   return {
-    supported: Boolean(fallbackModel),
-    mode: "legacy_fallback",
+    supported: false,
+    mode: "unconfigured",
     translation: null,
-    provider: protocol === "anthropic_messages" ? "legacy-volcengine-anthropic" : "legacy-volcengine-openai",
-    provider_type: fallbackProviderType,
-    upstream_model: fallbackModel,
-    reason: fallbackModel ? null : "No configured route, official route, or legacy fallback model found",
+    provider: null,
+    provider_type: null,
+    upstream_model: null,
+    reason: "No configured route or official route found",
   };
 }
 
@@ -10612,17 +10498,106 @@ function openAIChatCompletionToResponse(upstreamJson, requestedModel) {
   };
 }
 
+const ANTHROPIC_ALLOWED_TYPES = ["anthropic", "openai-chat", "grok", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"];
+const OPENAI_COMPATIBLE_ALLOWED_TYPES = ["anthropic", "openai-chat", "openai-responses", "grok", "antigravity", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"];
+
 function resolveModel(requestedModel) {
   if (requestedModel && MODEL_ALIASES[requestedModel]) {
     return MODEL_ALIASES[requestedModel];
   }
-  return ARK_MODEL || requestedModel;
+  return requestedModel;
 }
 
-function resolveAnthropicRoute(requestedModel, client) {
-  const configured = resolveConfiguredModel(requestedModel, ["anthropic", "openai-chat", "grok", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"], client);
+function endpointMatchesRequestedModel(ep, text) {
+  if (!ep || !text) return false;
+  if (ep.model_mapping && Object.prototype.hasOwnProperty.call(ep.model_mapping, text) && ep.model_mapping[text]) {
+    return true;
+  }
+  return Boolean(ep.models?.includes(text) || ep.name === text);
+}
+
+function findUnconfiguredOrIncompatibleEndpoint(requestedModel, allowedTypes = [], client = null, preferredEndpointId = null) {
+  if (!requestedModel) return { unconfigured: null, incompatible: null };
+  const text = String(requestedModel);
+  const allowed = new Set(allowedTypes);
+  const preferredId = String(preferredEndpointId || "").trim();
+  const clientsToCheck = client ? [client] : ["code", "desktop", "claude", "codex"];
+
+  let unconfigured = null;
+  let incompatible = null;
+
+  for (const c of clientsToCheck) {
+    if (c === "code") {
+      const internalRoute = CLAUDE_CODE_MODEL_ROUTES.routes.get(text);
+      if (internalRoute?.endpoint) {
+        const ep = internalRoute.endpoint;
+        if (allowed.size === 0 || allowed.has(ep.type)) {
+          if (!hasConfiguredApiKey(ep) && !unconfigured) unconfigured = ep;
+        } else if (!incompatible) {
+          incompatible = ep;
+        }
+      }
+    }
+
+    const endpoints = (GATEWAY_CONFIG.clients?.[c]?.endpoints || []).filter((ep) => !isCapabilityEndpoint(ep));
+    if (preferredId) {
+      const preferredEp = endpoints.find((ep) => ep.id === preferredId);
+      if (preferredEp && endpointMatchesRequestedModel(preferredEp, text)) {
+        if (allowed.size === 0 || allowed.has(preferredEp.type)) {
+          if (!hasConfiguredApiKey(preferredEp) && !unconfigured) unconfigured = preferredEp;
+        } else if (!incompatible) {
+          incompatible = preferredEp;
+        }
+      }
+    }
+
+    for (const ep of endpoints) {
+      if (!endpointMatchesRequestedModel(ep, text)) continue;
+      if (allowed.size === 0 || allowed.has(ep.type)) {
+        if (!hasConfiguredApiKey(ep) && !unconfigured) unconfigured = ep;
+      } else if (!incompatible) {
+        incompatible = ep;
+      }
+    }
+
+    if (!unconfigured) {
+      const defaultEp = endpoints.find((ep) => ep.is_default && (allowed.size === 0 || allowed.has(ep.type)) && !hasConfiguredApiKey(ep));
+      if (defaultEp) unconfigured = defaultEp;
+    }
+  }
+
+  return { unconfigured, incompatible };
+}
+
+function throwUnresolvedRouteError(requestedModel, allowedTypes = [], client = null, clientReq = null, preferredEndpointId = null) {
+  if (!requestedModel) {
+    throw httpError(400, "Missing required 'model' field.");
+  }
+  const { unconfigured, incompatible } = findUnconfiguredOrIncompatibleEndpoint(
+    requestedModel,
+    allowedTypes,
+    client,
+    preferredEndpointId,
+  );
+  if (unconfigured) {
+    throw httpError(401, missingProviderApiKeyMessage(unconfigured, clientReq));
+  }
+  if (incompatible) {
+    throw httpError(
+      400,
+      `Model ${requestedModel} is configured for provider ${incompatible.id} (${incompatible.type}), which cannot serve this request protocol.`,
+    );
+  }
+  throw httpError(
+    400,
+    `Model "${requestedModel}" is not configured for client "${client || "unknown"}". Configure an endpoint in gateway.config.json or choose an exposed model.`,
+  );
+}
+
+function resolveAnthropicRoute(requestedModel, client, clientReq = null) {
+  const configured = resolveConfiguredModel(requestedModel, ANTHROPIC_ALLOWED_TYPES, client);
   if (configured) {
-    if (!["anthropic", "openai-chat", "grok", "codex-subscription", "chatgpt-codex", "workbuddy", "ofm", "quick"].includes(configured.provider.type)) {
+    if (!ANTHROPIC_ALLOWED_TYPES.includes(configured.provider.type)) {
       throw httpError(
         400,
         `Model ${requestedModel} is configured for provider ${configured.provider.id} (${configured.provider.type}), which cannot serve Anthropic Messages requests yet.`,
@@ -10644,7 +10619,7 @@ function resolveAnthropicRoute(requestedModel, client) {
     return { kind: "official", model: requestedModel };
   }
 
-  return { kind: "volcengine", model: ARK_MODEL || requestedModel };
+  throwUnresolvedRouteError(requestedModel, ANTHROPIC_ALLOWED_TYPES, client, clientReq);
 }
 
 function hasConfiguredApiKey(ep) {

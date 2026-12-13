@@ -130,6 +130,14 @@ test("basic protocol route matrix works through the isolated 8788 gateway", asyn
             model_mapping: { "claude-text-only": "text-only" },
           },
           {
+            id: "ep_code_missing_key",
+            name: "missing-key-node",
+            type: "openai-chat",
+            base_url: `http://127.0.0.1:${upstreamPort}/chat/completions`,
+            models: ["missing-key-model"],
+            model_mapping: {},
+          },
+          {
             id: "ep_code_vision",
             name: "vision-fallback",
             purpose: "vision_fallback",
@@ -339,7 +347,50 @@ test("basic protocol route matrix works through the isolated 8788 gateway", asyn
   assert.equal(resolved.configured.upstream_model, "mock-responses-upstream");
   assert.equal(resolved.routes.openai_chat.mode, "translated");
   assert.equal(resolved.routes.openai_responses.mode, "direct");
+
+  const missingKeyRes = await rawJsonRequest("/code/v1/messages", {
+    model: "missing-key-model",
+    max_tokens: 16,
+    messages: [{ role: "user", content: "hi" }],
+  });
+  assert.equal(missingKeyRes.status, 401);
+  assert.match(missingKeyRes.body.error.message, /ep_code_missing_key/);
+  assert.doesNotMatch(missingKeyRes.body.error.message, /ARK_API_KEY/);
+
+  for (const [pathname, payload] of [
+    ["/code/v1/messages", { model: "unconfigured-model", max_tokens: 16, messages: [{ role: "user", content: "hi" }] }],
+    ["/v1/chat/completions", { model: "unconfigured-model", messages: [{ role: "user", content: "hi" }] }],
+    ["/v1/responses", { model: "unconfigured-model", input: "hi" }],
+  ]) {
+    const unconfiguredRes = await rawJsonRequest(pathname, payload);
+    assert.equal(unconfiguredRes.status, 400, `${pathname}: ${JSON.stringify(unconfiguredRes.body)}`);
+    assert.doesNotMatch(unconfiguredRes.body.error.message, /ARK_API_KEY/);
+  }
+
+  const unresolved = await fetch(`http://127.0.0.1:${GATEWAY_PORT}/v1/resolve?model=unconfigured-model`, {
+    headers: { authorization: "Bearer client-key" },
+  }).then((response) => response.json());
+  assert.equal(unresolved.routes.anthropic_messages.mode, "unconfigured");
+  assert.equal(unresolved.routes.anthropic_messages.supported, false);
+  assert.equal(unresolved.routes.openai_chat.mode, "unconfigured");
+  assert.equal(unresolved.routes.openai_responses.mode, "unconfigured");
 });
+
+async function rawJsonRequest(pathname, body, headers = {}) {
+  const response = await fetch(`http://127.0.0.1:${GATEWAY_PORT}${pathname}`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer client-key",
+      "content-type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+  return {
+    status: response.status,
+    body: JSON.parse(await response.text()),
+  };
+}
 
 async function jsonRequest(pathname, body, headers = {}) {
   const response = await fetch(`http://127.0.0.1:${GATEWAY_PORT}${pathname}`, {
