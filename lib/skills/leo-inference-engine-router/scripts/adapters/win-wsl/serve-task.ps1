@@ -1,31 +1,28 @@
-﻿<#
+<#
 .SYNOPSIS
-  Manage a persistent WSL2 vLLM server on Windows (start / stop / status / test / logs / autostart-on / autostart-off).
-  Runs detached via Windows Task Scheduler (conhost.exe --headless), surviving terminal closes and agent restarts.
+  Manage persistent WSL2 Python inference engines (vllm / sglang) via Windows Task Scheduler.
 .EXAMPLE
-  .\vllm.ps1 start
-  .\vllm.ps1 start -Model Qwen/Qwen2.5-3B-Instruct-AWQ -MaxLen 2048 -GpuUtil 0.9 -Extra "--quantization awq --enforce-eager"
-  .\vllm.ps1 test
-  .\vllm.ps1 stop
-  .\vllm.ps1 autostart-on
+  .\serve-task.ps1 start -Engine vllm -Model Qwen/Qwen2.5-1.5B-Instruct -Port 8000
+  .\serve-task.ps1 start -Engine sglang -Model Qwen/Qwen2.5-1.5B-Instruct -Port 30000
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('start', 'stop', 'status', 'test', 'logs', 'autostart-on', 'autostart-off')][string]$Action = 'status',
+    [Parameter(Position = 0)][ValidateSet('start', 'stop', 'status', 'logs', 'autostart-on', 'autostart-off')][string]$Action = 'status',
+    [ValidateSet('vllm', 'sglang')][string]$Engine = 'vllm',
     [string]$Model = 'Qwen/Qwen2.5-1.5B-Instruct',
     [string]$Name = '',
     [int]$MaxLen = 4096,
     [double]$GpuUtil = 0.85,
-    [int]$Port = 8000,
-    [string]$Extra = '--enforce-eager',
+    [int]$Port = 0,
+    [string]$Extra = '',
     [string]$Distro = '',
     [string]$User = '',
+    [string]$Venv = '',
     [int]$TimeoutSec = 600,
-    [string]$TaskName = 'LeoVllmRuntime',
     [switch]$Autostart
 )
 $ErrorActionPreference = 'Stop'
 $env:WSL_UTF8 = '1'
-Push-Location $env:SystemDrive\   # Avoid WSL cwd translation failures
+Push-Location $env:SystemDrive\
 
 function Resolve-WslDistro {
     if ($Distro) { return $Distro }
@@ -34,7 +31,7 @@ function Resolve-WslDistro {
     $u = $list | Where-Object { $_ -like 'Ubuntu*' } | Select-Object -First 1
     if ($u) { return $u }
     if ($list.Count -gt 0) { return $list[0] }
-    throw 'No WSL distribution found. Install one (e.g. Ubuntu-24.04) first.'
+    throw 'No WSL distribution found.'
 }
 
 function Resolve-WslUser([string]$targetDistro) {
@@ -49,7 +46,13 @@ function Resolve-WslUser([string]$targetDistro) {
 try {
 $Distro = Resolve-WslDistro
 $User = Resolve-WslUser $Distro
+if ($Port -le 0) { $Port = if ($Engine -eq 'sglang') { 30000 } else { 8000 } }
+if (-not $Venv) { $Venv = if ($Engine -eq 'sglang') { '~/sglang-env' } else { '~/vllm-env' } }
 if (-not $Name) { $Name = ($Model.Split('/')[-1]).ToLower() }
+$TaskName = "LeoInference-$Engine"
+$ServeSh = "~/.leo-inference-$Engine.sh"
+$LogFile = "~/leo-inference-$Engine.log"
+$ProcPattern = if ($Engine -eq 'sglang') { '[s]glang.launch_server' } else { '[v]llm serve' }
 $Base = "http://localhost:$Port"
 
 function Invoke-Wsl([string]$cmd, [string]$as = $User) {
@@ -61,18 +64,24 @@ function Test-Health {
     return ($code -eq '200')
 }
 function Write-ServeScript {
+    $launch = if ($Engine -eq 'sglang') {
+        "export SGLANG_USE_MODELSCOPE=true; exec python -m sglang.launch_server --model-path '$Model' --served-model-name '$Name' --context-length $MaxLen --mem-fraction-static $GpuUtil --host 0.0.0.0 --port $Port $Extra > $LogFile 2>&1"
+    } else {
+        "exec vllm serve '$Model' --served-model-name '$Name' --max-model-len $MaxLen --gpu-memory-utilization $GpuUtil --host 0.0.0.0 --port $Port $Extra > $LogFile 2>&1"
+    }
     $script = @"
 #!/usr/bin/env bash
 [ -f ~/.vllm-lab.env ] && . ~/.vllm-lab.env
-[ -f ~/vllm-env/bin/activate ] && . ~/vllm-env/bin/activate
+[ -f ~/.leo-inference.env ] && . ~/.leo-inference.env
+[ -f $Venv/bin/activate ] && . $Venv/bin/activate
 cd ~
-exec vllm serve '$Model' --served-model-name '$Name' --max-model-len $MaxLen --gpu-memory-utilization $GpuUtil --host 0.0.0.0 --port $Port $Extra > ~/vllm-serve.log 2>&1
+$launch
 "@ -replace "`r",""
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
-    Invoke-Wsl "echo '$b64' | base64 -d > ~/.vllm-serve.sh && chmod +x ~/.vllm-serve.sh" | Out-Null
+    Invoke-Wsl "echo '$b64' | base64 -d > $ServeSh && chmod +x $ServeSh" | Out-Null
 }
-function Register-VllmTask([bool]$withLogonTrigger) {
-    $arg = "--headless wsl.exe -d $Distro -u $User --cd / -- bash ~/.vllm-serve.sh"
+function Register-EngineTask([bool]$withLogonTrigger) {
+    $arg = "--headless wsl.exe -d $Distro -u $User --cd / -- bash $ServeSh"
     $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
     $prin = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
@@ -80,84 +89,85 @@ function Register-VllmTask([bool]$withLogonTrigger) {
     if ($withLogonTrigger) { $params.Trigger = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME") }
     Register-ScheduledTask @params | Out-Null
 }
-function Stop-VllmAll {
-    Invoke-Wsl "pkill -f '[v]llm serve'; sleep 3; pkill -9 -f '[V]LLM::' 2>/dev/null; true" | Out-Null
-    $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    if ($t -and $t.State -eq 'Running') {
-        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-        Start-Sleep 1
+function Stop-EngineAll {
+    Invoke-Wsl "pkill -f '$ProcPattern'; sleep 3; pkill -9 -f '$ProcPattern' 2>/dev/null; pkill -9 -f '[V]LLM::' 2>/dev/null; pkill -9 -f '[s]glang::' 2>/dev/null; true" | Out-Null
+    foreach ($tn in @($TaskName, 'LeoVllmRuntime')) {
+        $t = Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue
+        if ($t -and $t.State -eq 'Running') {
+            Stop-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue
+            Start-Sleep 1
+        }
     }
-    $left = Invoke-Wsl "pgrep -f '[v]llm serve' >/dev/null && echo still-running || echo stopped"
+    $left = Invoke-Wsl "pgrep -f '$ProcPattern' >/dev/null && echo still-running || echo stopped"
     return ($left -join "`n")
 }
 
 switch ($Action) {
     'start' {
         if (Test-Health) {
-            Write-Host "vLLM already running: $Base" -ForegroundColor Yellow
+            Write-Host "$Engine already running: $Base" -ForegroundColor Yellow
             curl.exe -s --noproxy '*' "$Base/v1/models"; Write-Host ""
             return
         }
         Write-ServeScript
         $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
         $keepLogon = [bool]$Autostart -or ($existingTask -and ($existingTask.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }))
-        $useTaskScheduler = $true
+        $useTask = $true
         try {
-            Register-VllmTask -withLogonTrigger:$keepLogon
+            Register-EngineTask -withLogonTrigger:$keepLogon
             Start-ScheduledTask -TaskName $TaskName
         } catch {
-            $useTaskScheduler = $false
+            $useTask = $false
             Write-Warning "Task Scheduler registration failed; falling back to hidden wsl.exe: $_"
-            Start-Process wsl.exe -WindowStyle Hidden -ArgumentList @('-d', $Distro, '-u', $User, '--cd', '/', '--', 'bash', '~/.vllm-serve.sh')
+            Start-Process wsl.exe -WindowStyle Hidden -ArgumentList @('-d', $Distro, '-u', $User, '--cd', '/', '--', 'bash', $ServeSh)
         }
-        Write-Host "Starting $Model in $Distro (first run downloads weights)..." -ForegroundColor Cyan
+        Write-Host "Starting $Engine ($Model) in $Distro on :$Port..." -ForegroundColor Cyan
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $loopbackResetDone = $false
         $wslReadyMisses = 0
         while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
             Start-Sleep 5
             if (Test-Health) {
-                $mode = if ($useTaskScheduler) { "task:$TaskName" } else { "hidden-proc" }
+                $mode = if ($useTask) { "task:$TaskName" } else { 'hidden-proc' }
                 Write-Host "Ready ($([int]$sw.Elapsed.TotalSeconds)s, $mode): $Base/v1  model=$Name" -ForegroundColor Green
                 return
             }
-            $alive = Invoke-Wsl "pgrep -f '[v]llm serve' >/dev/null && echo y || echo n"
+            $alive = Invoke-Wsl "pgrep -f '$ProcPattern' >/dev/null && echo y || echo n"
             if ($alive -notcontains 'y') {
-                Write-Host 'Startup failed. Log tail:' -ForegroundColor Red
-                Invoke-Wsl "grep -E 'Error|error|OOM|out of memory|Traceback' ~/vllm-serve.log | tail -15"
+                Write-Host "Startup failed for $Engine. Log tail:" -ForegroundColor Red
+                Invoke-Wsl "grep -E 'Error|error|OOM|out of memory|Traceback|Exception' $LogFile | tail -20"
                 exit 1
             }
-            # Self-heal stale mirrored loopback forwarding when WSL internal port is ready but Windows localhost is unreachable
             $wslHealth = (Invoke-Wsl "curl -s --noproxy '*' -m 2 -o /dev/null -w '%{http_code}' http://127.0.1.1:$Port/health") -join ''
             if ($wslHealth -eq '200' -and -not $loopbackResetDone) {
                 $wslReadyMisses++
                 if ($wslReadyMisses -ge 2) {
                     Write-Host 'Detected stale WSL localhost forwarding; resetting WSL network...' -ForegroundColor Yellow
                     $loopbackResetDone = $true
-                    Stop-VllmAll | Out-Null
+                    Stop-EngineAll | Out-Null
                     wsl.exe --shutdown
                     Start-Sleep 3
-                    if ($useTaskScheduler) { Start-ScheduledTask -TaskName $TaskName }
-                    else { Start-Process wsl.exe -WindowStyle Hidden -ArgumentList @('-d', $Distro, '-u', $User, '--cd', '/', '--', 'bash', '~/.vllm-serve.sh') }
+                    if ($useTask) { Start-ScheduledTask -TaskName $TaskName }
+                    else { Start-Process wsl.exe -WindowStyle Hidden -ArgumentList @('-d', $Distro, '-u', $User, '--cd', '/', '--', 'bash', $ServeSh) }
                 }
             }
         }
-        Write-Host 'Startup timed out; inspect logs with: vllm.ps1 logs' -ForegroundColor Red; exit 1
+        Write-Host "Startup timed out for $Engine; inspect logs." -ForegroundColor Red; exit 1
     }
     'stop' {
-        $res = Stop-VllmAll
+        $res = Stop-EngineAll
         Write-Output $res
     }
     'autostart-on' {
-        $hasScript = (Invoke-Wsl "[ -f ~/.vllm-serve.sh ] && echo y || echo n") -join ''
+        $hasScript = (Invoke-Wsl "[ -f $ServeSh ] && echo y || echo n") -join ''
         if ($hasScript -ne 'y') { Write-ServeScript }
-        Register-VllmTask -withLogonTrigger:$true
+        Register-EngineTask -withLogonTrigger:$true
         Write-Host "Autostart enabled at logon (task=$TaskName)." -ForegroundColor Green
     }
     'autostart-off' {
         $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-        if ($t) { Register-VllmTask -withLogonTrigger:$false }
-        Write-Host "Autostart disabled (manual start/stop still works)." -ForegroundColor Yellow
+        if ($t) { Register-EngineTask -withLogonTrigger:$false }
+        Write-Host "Autostart disabled (task=$TaskName)." -ForegroundColor Yellow
     }
     'status' {
         $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -166,24 +176,11 @@ switch ($Action) {
             "$TaskName=$($t.State) ($auto, distro=$Distro)"
         } else { "$TaskName=unregistered (distro=$Distro)" }
         if (Test-Health) {
-            Write-Host "Running: $Base  [$taskInfo]" -ForegroundColor Green
+            Write-Host "Running ($Engine): $Base  [$taskInfo]" -ForegroundColor Green
             curl.exe -s --noproxy '*' "$Base/v1/models"; Write-Host ""
-        } else { Write-Host "Stopped  [$taskInfo]" -ForegroundColor Yellow }
+        } else { Write-Host "Stopped ($Engine)  [$taskInfo]" -ForegroundColor Yellow }
         Invoke-Wsl "nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu --format=csv,noheader"
     }
-    'test' {
-        $m = (curl.exe -s --noproxy '*' -m 5 "$Base/v1/models" | ConvertFrom-Json).data[0].id
-        $body = @{ model = $m; messages = @(@{ role = 'user'; content = 'Introduce yourself in two short sentences.' }); max_tokens = 200 } | ConvertTo-Json -Depth 5 -Compress
-        $tmp = Join-Path $env:TEMP 'vllm-test.json'
-        [IO.File]::WriteAllText($tmp, $body, [Text.UTF8Encoding]::new($false))
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        $raw = curl.exe -s --noproxy '*' -m 120 "$Base/v1/chat/completions" -H 'Content-Type: application/json' --data-binary "@$tmp"
-        $sec = $sw.Elapsed.TotalSeconds
-        $r = [Text.Encoding]::UTF8.GetString([Text.Encoding]::Default.GetBytes(($raw -join "`n"))) | ConvertFrom-Json
-        Write-Host $r.choices[0].message.content
-        $n = $r.usage.completion_tokens
-        Write-Host ("--- {0}: {1} tokens / {2:N2}s = {3:N1} tok/s" -f $m, $n, $sec, ($n / $sec)) -ForegroundColor Cyan
-    }
-    'logs' { Invoke-Wsl "grep -v -E 'it/s|s/it|B/s' ~/vllm-serve.log | tail -40" }
+    'logs' { Invoke-Wsl "grep -v -E 'it/s|s/it|B/s' $LogFile 2>/dev/null | tail -40" }
 }
 } finally { Pop-Location }

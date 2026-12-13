@@ -1,0 +1,13 @@
+{
+  "name": "leo-inference-engine-router",
+  "version": "0.1.0",
+  "description": "跨平台本地大模型推理引擎路由与管理中枢（Ollama / vLLM / SGLang）：硬件选型、用户目录初始化、安装更新、后台启停、模型切换与推理测速",
+  "type": "module",
+  "bin": {
+    "leo-inference-engine-router": "./scripts/router.mjs"
+  },
+  "scripts": {
+    "check": "node --check scripts/router.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
