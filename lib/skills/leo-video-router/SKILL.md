@@ -122,6 +122,7 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
             8. 物理手绘与延时 —— anidoodle（32种工艺/逐笔画出/纯代码配乐/交互）
 【产品宣传】9. 产品宣传片 —— video-shotcraft（网页截图电影感/音效）
 【剧情漫剧】10. 小说漫剧与短剧 —— ArcReel（多宫格分镜/角色一致性/剪映工程导出）
+【高光切片】11. 长视频与播客高光切片 —— autoclip（链接或长片出多端成片/封面/文案/发布包）
 【未来项目】支持在 references/projects/ 放入新接入卡，或通过 registry.py register 动态接入任意新开源项目。
 也可直接描述需求，由 Router 自动判断。
 ```
@@ -141,6 +142,8 @@ python3 <本 skill 目录>/scripts/workspace.py init "悬疑微短剧请慢用"
 python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 # 动态注册任意未来开源新项目
 python3 <本 skill 目录>/scripts/registry.py register <新项目名> "<本地路径>" [--entry <入口文件>]
+# 更新单个或全部已登记下游项目（源码 git pull + uv tool CLI 升级）
+python3 <本 skill 目录>/scripts/registry.py update <项目名 | --all>
 ```
 
 ---

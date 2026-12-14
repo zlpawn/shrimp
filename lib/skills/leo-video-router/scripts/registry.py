@@ -6,10 +6,11 @@ Supports both built-in projects and dynamic pluggable projects registered via CL
 Usage:
   registry.py locate <project>
   registry.py register <project> <dir> [--source user|install] [--entry <relpath>] [--header <header>] [--skill <skill_name>]
+  registry.py update [<project> | --all]
   registry.py list
-Exit codes: 0 ok, 1 not found, 2 directory is not that project, 3 registry.json is corrupt or unreadable/unwritable.
+Exit codes: 0 ok, 1 not found / update failed, 2 directory is not that project, 3 registry.json is corrupt or unreadable/unwritable.
 """
-import argparse, json, os, re, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from datetime import date
 from pathlib import Path
 
@@ -26,6 +27,7 @@ DEFAULT_PROJECTS = {
     "video-shotcraft": {"skill": "video-shotcraft", "entries": ["SKILL.md"]},
     "anidoodle": {"skill": "anidoodle", "entries": ["SKILL.md", "skills/anidoodle/SKILL.md"]},
     "ArcReel": {"skill": "arcreel", "entries": ["AGENTS.md", "README.md", "server/app.py"], "header": "# ArcReel"},
+    "autoclip": {"skill": "autoclip", "entries": ["SKILL.md", "skills/autoclip/SKILL.md"], "uv_tool": "autoclip-mcp"},
 }
 PROJECTS = dict(DEFAULT_PROJECTS)
 SKILL_DIRS = [".agents/skills", ".claude/skills", ".codex/skills", ".gemini/config/skills"]
@@ -62,7 +64,7 @@ def load(home: Path) -> dict:
     if isinstance(custom_specs, dict):
         for k, v in custom_specs.items():
             if isinstance(v, dict):
-                PROJECTS[k] = v
+                PROJECTS[k] = {**PROJECTS[k], **v} if k in PROJECTS else v
     return data
 
 
@@ -172,6 +174,64 @@ def register(name: str, path, source: str, home: Path, entry=None, header=None, 
     return data["projects"][name]
 
 
+def _run_cmd(cmd: list[str]) -> dict:
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    return {
+        "cmd": " ".join(cmd),
+        "ok": proc.returncode == 0,
+        "returncode": proc.returncode,
+        "stdout": proc.stdout.strip(),
+        "stderr": proc.stderr.strip(),
+    }
+
+
+def _uv_tool_installed(pkg: str) -> bool:
+    if not shutil.which("uv"):
+        return False
+    res = subprocess.run(["uv", "tool", "list"], capture_output=True, text=True)
+    if res.returncode != 0:
+        return False
+    return any(line.startswith(f"{pkg} ") for line in res.stdout.splitlines())
+
+
+def update_one(name: str, home: Path, cwd: Path) -> dict:
+    load(home)
+    if name not in PROJECTS:
+        return {"name": name, "ok": False, "error": f"unknown project: {name}"}
+    found = locate(name, home, cwd)
+    spec = PROJECTS[name]
+    steps = []
+    ok = True
+    if found:
+        repo_path = Path(found["path"])
+        if (repo_path / ".git").exists():
+            git_res = _run_cmd(["git", "-C", str(repo_path), "pull", "--ff-only"])
+            steps.append({"type": "git", "path": str(repo_path), **git_res})
+            if not git_res["ok"]:
+                ok = False
+    uv_pkg = spec.get("uv_tool")
+    if uv_pkg and _uv_tool_installed(uv_pkg):
+        uv_res = _run_cmd(["uv", "tool", "upgrade", uv_pkg])
+        steps.append({"type": "uv_tool", "package": uv_pkg, **uv_res})
+        if not uv_res["ok"]:
+            ok = False
+    if not steps:
+        return {
+            "name": name,
+            "ok": found is not None,
+            "status": "skipped" if found else "not_found",
+            "path": found["path"] if found else None,
+            "note": "未检测到 git 仓库或已安装的 uv tool，请按接入卡手动更新或重新安装",
+        }
+    return {
+        "name": name,
+        "ok": ok,
+        "status": "updated" if ok else "failed",
+        "path": found["path"] if found else None,
+        "steps": steps,
+    }
+
+
 def out(obj) -> None:
     print(json.dumps(obj, ensure_ascii=False))
 
@@ -187,6 +247,9 @@ def main(argv=None) -> int:
     r.add_argument("--entry", action="append", default=None, help="Relative entry file(s)")
     r.add_argument("--header", default=None, help="File header pattern")
     r.add_argument("--skill", default=None, help="Skill name in frontmatter")
+    u = sub.add_parser("update")
+    u.add_argument("name", nargs="?", help="Project name to update")
+    u.add_argument("--all", action="store_true", dest="update_all", help="Update all registered projects")
     sub.add_parser("list")
     a = p.parse_args(argv)
     home, cwd = Path.home(), Path.cwd()
@@ -206,6 +269,20 @@ def main(argv=None) -> int:
                 out({"error": str(e)})
                 return 2
             return 0
+        if a.cmd == "update":
+            data = load(home)
+            if a.update_all:
+                names = list(data.get("projects", {}).keys())
+                results = [update_one(n, home, cwd) for n in names]
+                all_ok = all(r.get("ok") for r in results)
+                print(json.dumps({"ok": all_ok, "results": results}, ensure_ascii=False, indent=2))
+                return 0 if all_ok else 1
+            if not a.name:
+                out({"error": "specify a project name or --all"})
+                return 2
+            res = update_one(a.name, home, cwd)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0 if res.get("ok") else 1
         print(json.dumps(load(home), ensure_ascii=False, indent=2))
         return 0
     except RegistryError as e:

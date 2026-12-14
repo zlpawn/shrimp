@@ -78,8 +78,21 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 | xilo-opus-video | `npx skills add Kianzzz/xilo-opus-video -g -y` | `--list` 识别到 `xilo-opus-video` |
 | dashi-animationstyle | `npx skills add chuspeeism/dashi-animationstyle -g -y` | `--list` 识别到 `dashi-animationstyle` |
 | anidoodle | `npx skills add alexgreensh/anidoodle -g -y` | `--list` 识别到 `anidoodle` |
+| ArcReel | `git clone https://github.com/ArcReel/ArcReel.git <目录>` | 源码项目，已登记 |
+| autoclip | CLI：`uv tool install autoclip-mcp`（只用 `autoclip` CLI，不依赖 MCP）；源码：`git clone https://github.com/zhouxiaoka/autoclip.git <目录>` | 已验证 `autoclip` CLI 与 `skills/autoclip/SKILL.md` 入口 |
 
-各项目的安装细节和注意事项见接入卡：[MoneyPrinterTurbo](projects/MoneyPrinterTurbo.md)、[lemo-opuscar](projects/lemo-opuscar.md)、[OpenMontage](projects/OpenMontage.md)、[hypit](projects/hypit.md)、[huashu-art-motion](projects/huashu-art-motion.md)、[video-shotcraft](projects/video-shotcraft.md)、[xilo-opus-video](projects/xilo-opus-video.md)、[dashi-animationstyle](projects/dashi-animationstyle.md)、[anidoodle](projects/anidoodle.md)。
+各项目的安装细节和注意事项见接入卡：[MoneyPrinterTurbo](projects/MoneyPrinterTurbo.md)、[lemo-opuscar](projects/lemo-opuscar.md)、[OpenMontage](projects/OpenMontage.md)、[hypit](projects/hypit.md)、[huashu-art-motion](projects/huashu-art-motion.md)、[video-shotcraft](projects/video-shotcraft.md)、[xilo-opus-video](projects/xilo-opus-video.md)、[dashi-animationstyle](projects/dashi-animationstyle.md)、[anidoodle](projects/anidoodle.md)、[ArcReel](projects/ArcReel.md)、[autoclip](projects/autoclip.md)。
+
+## 更新已登记项目
+
+使用 `registry.py update` 统一同步下游源码（`git pull --ff-only`）与已安装的 `uv tool` CLI（如 `autoclip-mcp`）：
+
+```bash
+# 更新单个项目（例如 autoclip）
+python3 <本 skill 目录>/scripts/registry.py update autoclip
+# 批量更新所有已登记项目
+python3 <本 skill 目录>/scripts/registry.py update --all
+```
 
 ## registry.json
 
