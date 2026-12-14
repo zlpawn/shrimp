@@ -18,7 +18,7 @@
 
 ## 安装
 
-- 源码项目：`git clone https://github.com/ArcReel/ArcReel.git <目录>`（默认目录 `~/.shrimp/skills/ArcReel`），装好后执行 `python3 <本 skill 目录>/scripts/registry.py register ArcReel "<目录>"` 持久化登记。
+- 源码项目：`git clone https://github.com/ArcReel/ArcReel.git <目录>`（默认目录 `~/.shrimp/leo-video-router/ArcReel`），装好后执行 `python3 <本 skill 目录>/scripts/registry.py register ArcReel "<目录>"` 持久化登记。
 - **启动服务（端口 1241）**：项目根目录 `<ArcReel 目录>` 取自 `python3 <本 skill 目录>/scripts/registry.py locate ArcReel` 输出的 `path`：
   - 本地 `uv` 启动：
     ```bash

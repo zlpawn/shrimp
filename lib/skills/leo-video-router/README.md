@@ -67,7 +67,7 @@ ln -sfn ~/.agents/skills/leo-video-router ~/.codex/skills/leo-video-router
 - `~/.shrimp/skills/leo-video-router/config.json`：记住的工作区，首次指定工作区时生成。
 - `~/.shrimp/skills/leo-video-router/style-preferences.md`：可选的创作者偏好，自由格式 Markdown，由您手写，Router 只读。
 - `~/.shrimp/skills/leo-video-router/output/`：没有指定工作区时的默认输出目录。
-- `~/.shrimp/skills/<项目名>`：源码类下游项目（如 OpenMontage）的默认下载目录；下载前会先问您要不要指定其他目录。
+- `~/.shrimp/leo-video-router/<项目名>`：源码类下游项目（如 OpenMontage、autoclip）的默认下载目录；下载前会先问您要不要指定其他目录。
 
 ---
 

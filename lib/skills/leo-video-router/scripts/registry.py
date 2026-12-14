@@ -123,7 +123,8 @@ def candidates(name: str, home: Path, cwd: Path):
     if skill:
         for d in SKILL_DIRS:
             yield "skills-dir", home / d / skill
-    yield "default-dir", home / ".shrimp/skills" / name
+    yield "default-dir", home / ".shrimp/leo-video-router" / name
+    yield "legacy-default-dir", home / ".shrimp/skills" / name
     for d in WORKSPACE_DIRS:
         yield "workspace", cwd / d / (skill or name)
 

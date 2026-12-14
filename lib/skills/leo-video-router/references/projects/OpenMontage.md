@@ -14,7 +14,7 @@
 
 ## 安装
 
-- 源码项目：`git clone https://github.com/calesthio/OpenMontage.git <目录>`，默认目录 `~/.shrimp/skills/OpenMontage`。
+- 源码项目：`git clone https://github.com/calesthio/OpenMontage.git <目录>`，默认目录 `~/.shrimp/leo-video-router/OpenMontage`。
 - **不要用 `npx skills add`**：它会找到内部 `.agents/skills/` 下数十个工具类 skill（2026-10-31 远端 `--list` 显示 89 个，随上游变化），不是入口。
 - 依赖：Python 3.10+、FFmpeg，按其 README 安装。
 

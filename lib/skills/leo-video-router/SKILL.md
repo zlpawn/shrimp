@@ -62,7 +62,7 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 退出码 0 表示已安装，交接时 skill 目录一律用输出里的 `entry_dir`，**不要自己拼路径**；退出码 1 进 Step 4；退出码 3 报 registry.json 损坏。支持预置项目与任意通过 `registry.py register` 动态注册的项目。细节见 [references/install-and-registry.md](references/install-and-registry.md)。
 
 ### Step 4：安装引导与可插拔注册
-按 [references/install-and-registry.md](references/install-and-registry.md) 展示卡片。**只在用户明确同意后**安装；源码类先问目录（默认 `~/.shrimp/skills/<项目名>`）；装好后 `registry.py register` 登记再重跑 Step 3。未来若引入新开源项目，可通过 `python3 registry.py register <新项目名> <路径> [--entry <入口文件>]` 动态纳入管理。拒绝安装按 [references/fallback.md](references/fallback.md) 兜底。
+按 [references/install-and-registry.md](references/install-and-registry.md) 展示卡片。**只在用户明确同意后**安装；源码类先问目录（默认 `~/.shrimp/leo-video-router/<项目名>`）；装好后 `registry.py register` 登记再重跑 Step 3。未来若引入新开源项目，可通过 `python3 registry.py register <新项目名> <路径> [--entry <入口文件>]` 动态纳入管理。拒绝安装按 [references/fallback.md](references/fallback.md) 兜底。
 
 ### Step 5：音频决策
 需旁白时按 [references/audio-omnivoice.md](references/audio-omnivoice.md) 顺序：用户录音 → 下游商业 TTS → 本机 `voicestudio` / `omnivoice`（带重试检查）→ 下游免费 TTS。音画绑定镜头不替换音频。这一步只做决定，配音在 Step 6 建好工程目录后生成。

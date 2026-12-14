@@ -15,11 +15,11 @@
 ## 安装
 
 - `npx skills add lemomo-ai/lemo-opuscar -g -y`（也可 `claude plugin install`，但 `npx skills` 对所有 agent 通用）。
-- 首次运行 `setup.sh` 会把风格库 clone 到 `~/lemo-opuscar`；设 `LEMO_OPUSCAR_HOME=~/.shrimp/skills/lemo-opuscar` 改到默认目录。
+- 首次运行 `setup.sh` 会把风格库 clone 到 `~/lemo-opuscar`；设 `LEMO_OPUSCAR_HOME=~/.shrimp/leo-video-router/lemo-opuscar` 改到默认目录。
 - `setup.sh` 每次调用都重新算库目录，agent 的 shell 也不保留变量：**每一条** `setup.sh` 命令前都要带 `LEMO_OPUSCAR_HOME=<目录>`，否则第二次调用会再 clone 一份到 `~/lemo-opuscar`。
 - 风格库目录规则：
   - `python3 <本 skill 目录>/scripts/registry.py locate lemo-opuscar`（`<本 skill 目录>` 即含 SKILL.md 的 leo-video-router 目录；Windows 上用 `python`）返回的 `path` 下有 `AGENTS.md` 和 `core/render/`（用户登记的是完整仓库）→ `<目录>` 取 `<path>`。`setup.sh` 会直接使用这份非它管理的 clone、不自动更新（已读 `setup.sh` 核实）；`setup.sh deps` 会在该目录里建 `.venv` 和 `node_modules`。
-  - 否则 `<目录>` 取 `~/.shrimp/skills/lemo-opuscar`。
+  - 否则 `<目录>` 取 `~/.shrimp/leo-video-router/lemo-opuscar`。
 
 ## 交接
 

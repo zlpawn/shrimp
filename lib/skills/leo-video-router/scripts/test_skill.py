@@ -58,7 +58,7 @@ class RegistryTest(Base):
         self.assertIsNone(registry.locate("hypit", self.home, self.cwd))
 
     def test_default_download_dir_source_project(self):
-        touch(self.home / ".shrimp/skills/OpenMontage/AGENT_GUIDE.md", "# OpenMontage - Agent Guide\n")
+        touch(self.home / ".shrimp/leo-video-router/OpenMontage/AGENT_GUIDE.md", "# OpenMontage - Agent Guide\n")
         r = registry.locate("OpenMontage", self.home, self.cwd)
         self.assertEqual(r["via"], "default-dir")
 
@@ -598,7 +598,7 @@ class DocsTest(unittest.TestCase):
 
     def test_install_doc(self):
         text = self.read("references/install-and-registry.md")
-        for s in ["registry.py locate", "registry.py register", "entry_dir", "-g -y", "~/.shrimp/skills/<项目名>",
+        for s in ["registry.py locate", "registry.py register", "entry_dir", "-g -y", "~/.shrimp/leo-video-router/<项目名>",
                   "~/.shrimp/skills/leo-video-router/registry.json", "用户同意"]:
             self.assertIn(s, text, s)
 

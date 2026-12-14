@@ -21,7 +21,7 @@
   uv tool install autoclip-mcp
   ```
   注：`autoclip-mcp` 是 PyPI 发行包名，安装后会暴露 `autoclip`（CLI）与 `autoclip-mcp`（MCP）两个入口；日常仅使用 `autoclip` CLI 即可，无需挂载 MCP Server。依赖系统 `ffmpeg` / `ffprobe`。
-- **源码仓库（可选）**：`git clone https://github.com/zhouxiaoka/autoclip.git <目录>`，默认目录 `~/.shrimp/skills/autoclip`（已有本地目录可用 `registry.py register autoclip <目录>` 登记）。
+- **源码仓库（可选）**：`git clone https://github.com/zhouxiaoka/autoclip.git <目录>`，默认目录 `~/.shrimp/leo-video-router/autoclip`（已有本地目录可用 `registry.py register autoclip <目录>` 登记）。
 - 桌面端（可选）：可在 GitHub Releases 下载 macOS Apple Silicon (`.dmg`) 或 Windows x64 (`.exe`) 安装包。
 
 ## 更新

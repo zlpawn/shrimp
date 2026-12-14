@@ -24,7 +24,7 @@
 - `--root` 规则（按顺序，取第一个成立的）：
   - `locate` 返回的 `path` 下有 `cli.py`（用户登记的是源码仓库）→ `--root <path>`。
   - `~/MoneyPrinterTurbo/cli.py` 存在（helper 默认目录，用户以前单独用过，里面有用户的 `config.toml` 和 Key）→ `--root ~/MoneyPrinterTurbo`。
-  - 否则 → `--root ~/.shrimp/skills/MoneyPrinterTurbo`。
+  - 否则 → `--root ~/.shrimp/leo-video-router/MoneyPrinterTurbo`。
   - helper 发现 `--root` 下已有 `cli.py` 和 `config.example.toml` 会直接复用、不重新下载（已读 `mpt_agent.py` 的 `ensure_project` 核实）。
 - 按该 skill 的 SKILL.md 执行，工作目录为 `locate` 返回的 `entry_dir`，超时至少 20 分钟：
 

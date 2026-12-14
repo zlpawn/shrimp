@@ -14,7 +14,7 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 
 1. `~/.shrimp/skills/leo-video-router/registry.json` 里登记的目录（目录已失效会自动删掉这条，再继续往下找）；
 2. 标准 skill 目录：`~/.agents/skills/<skill 名>`、`~/.claude/skills/<skill 名>`、`~/.codex/skills/<skill 名>`、`~/.gemini/config/skills/<skill 名>`（OpenMontage 不是 skill，跳过这一步）；
-3. 默认下载目录：`~/.shrimp/skills/<项目名>`；
+3. 默认下载目录：`~/.shrimp/leo-video-router/<项目名>`；
 4. 当前工作区：`./lib/skills/<名>`、`./.agents/skills/<名>`。
 
 `<skill 名>` 是安装后的目录名，等于 SKILL.md frontmatter 的 `name`：MoneyPrinterTurbo 是 `moneyprinterturbo-video`，其余 skill 类项目和项目名相同。目录里的入口文件必须属于这个项目（SKILL.md 的 `name` 对得上，或 OpenMontage 的 `AGENT_GUIDE.md` 文件头是 `# OpenMontage`）才算找到，随便一个 SKILL.md 不算。
@@ -35,7 +35,7 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 当前环境未检测到它：
 * 开源地址：<仓库地址>
 * 安装命令：<安装命令表里该项目的命令>
-* 源码目录：默认 ~/.shrimp/skills/<项目名>，也可以指定其他目录
+* 源码目录：默认 ~/.shrimp/leo-video-router/<项目名>，也可以指定其他目录
 请问是否需要我帮您安装？
 * 回复「安装」：我来执行上面的命令，完成后直接接着做
 * 回复「已经下载在 <目录>」：我登记这个目录，不重复下载
@@ -47,7 +47,7 @@ python3 <本 skill 目录>/scripts/registry.py locate <项目名>
 ## 执行规则
 
 - **只在用户同意后执行**安装命令（用户回复「安装」「同意」「帮我装」等）。没同意之前只展示卡片。
-- 源码类项目下载前先问用户要不要指定目录；不指定就用 `~/.shrimp/skills/<项目名>`。
+- 源码类项目下载前先问用户要不要指定目录；不指定就用 `~/.shrimp/leo-video-router/<项目名>`。
 - skill 类：`npx skills add <repo> -g -y`。`-y` 免交互；它会同时给本机检测到的其他 agent 的 skill 目录建软链。安装目录由它决定，不用问用户。
 - 源码类：`git clone <url> <目录>`。OpenMontage 只能 `git clone`，**不要用 `npx skills add`**（它会装上项目内部数十个工具类 skill，不是入口）。
 - 要装多个项目时**逐个**安装，等上一个结束再装下一个，不要并行（并行 clone 实测会中断）。
