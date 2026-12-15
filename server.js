@@ -721,9 +721,17 @@ const CODEX_AUTH_PATH = path.join(CODEX_HOME, "auth.json");
 const CODEX_USER_HOME = path.join(os.homedir(), ".codex");
 const CODEX_MODEL_CATALOG_PATH =
   process.env.CODEX_MODEL_CATALOG_PATH || path.join(CODEX_USER_HOME, "gateway-model-catalog.json");
-// Default on so Desktop can point model_catalog_json at a real file after save.
-// Set CODEX_WRITE_MODEL_CATALOG_DISABLED=1 to disable disk writes.
-const CODEX_WRITE_MODEL_CATALOG = !isTruthy(process.env.CODEX_WRITE_MODEL_CATALOG_DISABLED);
+// Disk writes under ~/.codex are opt-in. Missing or false sync_catalog does not
+// refresh gateway-model-catalog.json and never edits config.toml.
+// CODEX_WRITE_MODEL_CATALOG_DISABLED=1 forces writes off.
+// CODEX_WRITE_MODEL_CATALOG=1 enables writes only when sync_catalog is unset.
+function codexCatalogWriteEnabled(config = GATEWAY_CONFIG) {
+  if (isTruthy(process.env.CODEX_WRITE_MODEL_CATALOG_DISABLED)) return false;
+  const flag = config?.clients?.codex?.sync_catalog;
+  if (flag === true) return true;
+  if (flag === false) return false;
+  return isTruthy(process.env.CODEX_WRITE_MODEL_CATALOG);
+}
 let OFFICIAL_CODEX_CATALOG_MODELS = loadOfficialCodexCatalogModels();
 let OFFICIAL_CODEX_MODELS = OFFICIAL_CODEX_CATALOG_MODELS.map((model) => ({
   id: model.slug,
@@ -773,7 +781,7 @@ const _grokSemaphores = new Map();
 let _grokClientVersionCache;
 const _grokAgentIdCache = new Map();
 
-if (CODEX_WRITE_MODEL_CATALOG) {
+if (codexCatalogWriteEnabled()) {
   try {
     writeCodexModelCatalog();
   } catch (error) {
@@ -1206,7 +1214,7 @@ server.listen(LISTEN_PORT, LISTEN_HOST, () => {
   console.log(`Official Claude models: ${OFFICIAL_CLAUDE_MODELS.join(", ")}`);
   console.log(`Codex official models: ${OFFICIAL_CODEX_MODELS.length}`);
   console.log(`Codex custom models: ${CODEX_CUSTOM_MODELS.length}`);
-  console.log(`Codex model catalog writing: ${CODEX_WRITE_MODEL_CATALOG ? CODEX_MODEL_CATALOG_PATH : "disabled"}`);
+  console.log(`Codex model catalog writing: ${codexCatalogWriteEnabled() ? CODEX_MODEL_CATALOG_PATH : "disabled"}`);
 
   const shouldOpen = !process.env.GATEWAY_NO_OPEN &&
                      !process.env.MOCK_API_KEY &&
@@ -1818,7 +1826,7 @@ async function route(req, res) {
           path: CODEX_MODEL_CATALOG_PATH,
           path_posix: toPosixPath(CODEX_MODEL_CATALOG_PATH),
           exists: fs.existsSync(CODEX_MODEL_CATALOG_PATH),
-          write_enabled: CODEX_WRITE_MODEL_CATALOG,
+          write_enabled: codexCatalogWriteEnabled(),
         },
       });
     } catch (error) {
@@ -9256,7 +9264,7 @@ function publicGatewayConfig() {
       path: CODEX_MODEL_CATALOG_PATH,
       path_posix: toPosixPath(CODEX_MODEL_CATALOG_PATH),
       exists: fs.existsSync(CODEX_MODEL_CATALOG_PATH),
-      write_enabled: CODEX_WRITE_MODEL_CATALOG,
+      write_enabled: codexCatalogWriteEnabled(),
     },
   };
 }
@@ -13885,7 +13893,7 @@ function reloadGatewayConfig({ reloadFiles = true } = {}) {
 
   // Rebuild Codex catalog from the latest config + current Desktop model cache,
   // then refresh the Desktop model_catalog_json file.
-  if (CODEX_WRITE_MODEL_CATALOG) {
+  if (codexCatalogWriteEnabled()) {
     try {
       writeCodexModelCatalog();
     } catch (error) {

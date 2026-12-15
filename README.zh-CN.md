@@ -158,7 +158,7 @@ Shrimp 严格执行公开配置与私密密钥的分离管理：
 ```
 
 ### 2. Codex Desktop
-在 `~/.codex/config.toml` 中配置或者让 Shrimp 自动同步：
+在 `~/.codex/config.toml` 中手动配置。保存 Codex 节点默认只更新网关；要刷新模型目录，在 Codex 页打开写入开关后再保存：
 
 ```toml
 model_provider = "local-gateway"

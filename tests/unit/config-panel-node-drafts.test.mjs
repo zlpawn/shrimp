@@ -269,3 +269,31 @@ test("scoped saves preserve clients.code.sync_settings", () => {
   });
   assert.equal(defaultSaved.clients.code.sync_settings, true);
 });
+
+test("scoped saves preserve clients.codex.sync_catalog", () => {
+  const persisted = {
+    server: { host: "127.0.0.1", port: 8788 },
+    clients: {
+      codex: {
+        endpoints: [{ id: "ep_x1", name: "X1", is_default: true }],
+      },
+    },
+  };
+  const working = structuredClone(persisted);
+  working.clients.codex.sync_catalog = true;
+  working.clients.codex.endpoints[0].name = "X1 Edited";
+
+  const nodeSaved = buildScopedSaveConfig(persisted, working, {
+    client: "codex",
+    scope: "node",
+    endpoint: { id: "ep_x1", index: 0 },
+  });
+  assert.equal(nodeSaved.clients.codex.sync_catalog, true);
+  assert.equal(nodeSaved.clients.codex.endpoints[0].name, "X1 Edited");
+
+  const defaultSaved = buildScopedSaveConfig(persisted, working, {
+    client: "codex",
+    scope: "default",
+  });
+  assert.equal(defaultSaved.clients.codex.sync_catalog, true);
+});

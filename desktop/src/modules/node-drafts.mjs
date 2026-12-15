@@ -48,6 +48,12 @@ function ensureClient(target, source, client) {
   return target.clients[client];
 }
 
+function copyCodexCatalogSync(targetClient, working) {
+  if (typeof working?.clients?.codex?.sync_catalog === "boolean") {
+    targetClient.sync_catalog = working.clients.codex.sync_catalog;
+  }
+}
+
 function endpointDefaultGroup(endpoint) {
   const purpose = String(endpoint?.purpose || "");
   if (purpose === "embedding") return "embedding";
@@ -188,6 +194,9 @@ export function buildNodeSaveConfig(
       targetClient.sync_settings = working.clients.code.sync_settings;
     }
   }
+  if (client === "codex") {
+    copyCodexCatalogSync(targetClient, working);
+  }
   return next;
 }
 
@@ -262,6 +271,7 @@ export function buildScopedSaveConfig(persisted, working, options = {}) {
     if (client === "code" && typeof working?.clients?.code?.sync_settings === "boolean") {
       target.sync_settings = working.clients.code.sync_settings;
     }
+    if (client === "codex") copyCodexCatalogSync(target, working);
   } else if (["default", "default-embedding", "default-web-search"].includes(scope)) {
     next = clone(persisted);
     const target = ensureClient(next, working, client);
@@ -283,6 +293,7 @@ export function buildScopedSaveConfig(persisted, working, options = {}) {
         target.sync_settings = working.clients.code.sync_settings;
       }
     }
+    if (client === "codex") copyCodexCatalogSync(target, working);
   } else {
     next = clone(working);
   }

@@ -291,9 +291,29 @@
                     </div>
                 </div>
 
+                <div class="usage-guide sync-toggle-card">
+                    <div class="sync-toggle-info">
+                        <div class="sync-toggle-title-row">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);">
+                                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                            </svg>
+                            <h3 style="margin: 0; font-size: 14px;">保存时写入 ~/.codex/gateway-model-catalog.json</h3>
+                        </div>
+                        <p id="codex-catalog-sync-desc" style="margin: 4px 0 0; font-size: 12px; color: var(--text-secondary);">
+                            已关闭（默认）：保存节点只更新网关配置，不会改写 ~/.codex/config.toml，也不会刷新模型目录。
+                        </p>
+                    </div>
+                    <div class="sync-toggle-control">
+                        <label class="node-card-switch" title="开启或关闭保存时写入 Codex 模型目录">
+                            <input type="checkbox" id="codex-catalog-sync-toggle" onchange="toggleCodexCatalogSync(this.checked)">
+                            <span class="node-card-switch-track"></span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="usage-guide">
                     <h3>🚀 如何连接此网关？</h3>
-                    <p>对于独立的 Codex 桌面端或命令行：保存本页配置后，网关会自动生成模型目录文件 <code class="cfg-catalog-path">~/.codex/gateway-model-catalog.json</code>（官方模型 + 下方 Codex 节点里的第三方模型）。把下面片段贴到 <code>~/.codex/config.toml</code>，并确保放在第一个 <code>[section]</code> 之前：</p>
+                    <p>对于独立的 Codex 桌面端或命令行：保存节点默认只更新网关。打开上方开关并保存后，才会刷新模型目录文件 <code class="cfg-catalog-path">~/.codex/gateway-model-catalog.json</code>（官方模型 + 下方 Codex 节点里的第三方模型）。需要 Codex 读取该目录时，把下面片段贴到 <code>~/.codex/config.toml</code>，并确保放在第一个 <code>[section]</code> 之前：</p>
                     <div class="url-snippet code-snippet" style="margin-top: 10px;">
                         <span class="url-snippet-label">Codex API base_url</span>
                         <pre class="snippet-url" style="margin: 0; color: inherit; font-family: inherit; font-size: inherit; background: transparent; padding: 0; overflow-x: auto;">http://<span class="cfg-host">127.0.0.1</span>:<span class="cfg-port">8787</span>/codex/v1</pre>
@@ -313,7 +333,7 @@ wire_api = "responses"
 requires_openai_auth = true
 experimental_bearer_token = "dummy"</pre>
                     </div>
-                    <p style="font-size: 12px; margin-top: 8px; margin-bottom: 0; color: var(--text-secondary);">说明：改 Codex 节点/模型后点保存即可刷新目录文件，不必手动跑 <code>npm run codex:catalog</code>。若 Desktop 已打开，保存后重启或重载 Codex 才能看到新模型。</p>
+                    <p style="font-size: 12px; margin-top: 8px; margin-bottom: 0; color: var(--text-secondary);">说明：开关关闭时，保存节点只更新网关。开关打开后，保存会刷新目录文件，不必手动跑 <code>npm run codex:catalog</code>。网关不会自动改写 <code>~/.codex/config.toml</code>。若 Desktop 已打开，保存后重启或重载 Codex 才能看到新模型。</p>
                     <p style="font-size: 12px; margin-top: 8px; margin-bottom: 0; color: var(--text-secondary);">切换到 <code>model_provider = "custom"</code> 后，旧会话可能暂时不显示。可点右上角「迁移历史会话」：先预览数量，确认后再写入；会自动备份 <code>~/.codex</code>，不影响登录态和插件。</p>
                 </div>
 
@@ -1083,7 +1103,7 @@ experimental_bearer_token = "dummy"</pre>
     <div id="clip-player-root"></div>
 
 
-    <script src="/desktop/dist/panel.bundle.js?v=imsd-1"></script>
+    <script src="/desktop/dist/panel.bundle.js?v=codex-catalog-optin-1"></script>
 </body>
 </html>
 

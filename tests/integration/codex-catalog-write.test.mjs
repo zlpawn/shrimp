@@ -57,6 +57,7 @@ test("saving config rewrites the Codex model catalog file", async (t) => {
     server: { host: "127.0.0.1", port: gatewayPort },
     clients: {
       codex: {
+        sync_catalog: true,
         endpoints: [{
           id: "ep_chat",
           name: "chat",
@@ -75,6 +76,8 @@ test("saving config rewrites the Codex model catalog file", async (t) => {
       ...process.env,
       GATEWAY_CONFIG_FILE: configPath,
       GATEWAY_SECRETS_FILE: secretsPath,
+      CODEX_WRITE_MODEL_CATALOG: "",
+      CODEX_WRITE_MODEL_CATALOG_DISABLED: "",
       GATEWAY_PORT: String(gatewayPort),
       GATEWAY_NO_OPEN: "1",
       CLAUDE_3P_SYNC_DISABLED: "1",
@@ -106,6 +109,7 @@ test("saving config rewrites the Codex model catalog file", async (t) => {
       server: { host: "127.0.0.1", port: gatewayPort },
       clients: {
         codex: {
+          sync_catalog: true,
           endpoints: [{
             id: "ep_chat",
             name: "chat",
@@ -193,6 +197,100 @@ test("saving config rewrites the Codex model catalog file", async (t) => {
   assert.deepEqual(await reveal.json(), { api_key: "env:TEST_KEY" });
 });
 
+test("saving a Codex node does not touch config.toml or the catalog unless sync is on", async (t) => {
+  const reservation = http.createServer();
+  const gatewayPort = await listen(reservation);
+  await closeServer(reservation);
+
+  const tempDir = await mkdtemp(path.join(tmpdir(), "codex-catalog-default-off-"));
+  t.after(() => rm(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  const homeDir = path.join(tempDir, "home");
+  const codexDir = path.join(homeDir, ".codex");
+  await mkdir(codexDir, { recursive: true });
+  const tomlPath = path.join(codexDir, "config.toml");
+  const toml = 'model = "keep-me"\n';
+  await writeFile(tomlPath, toml);
+  const catalogPath = path.join(codexDir, "gateway-model-catalog.json");
+  const configPath = path.join(tempDir, "gateway.config.json");
+  const endpoint = {
+    id: "ep_chat",
+    name: "chat",
+    type: "openai-chat",
+    base_url: "https://example.invalid/v1",
+    models: ["third-party-a"],
+  };
+  await writeFile(configPath, JSON.stringify({
+    server: { host: "127.0.0.1", port: gatewayPort },
+    clients: { codex: { endpoints: [endpoint] } },
+  }));
+
+  const gateway = spawn(process.execPath, ["server.js"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      HOME: homeDir,
+      USERPROFILE: homeDir,
+      GATEWAY_CONFIG_FILE: configPath,
+      GATEWAY_SECRETS_FILE: path.join(tempDir, "gateway.secrets.json"),
+      GATEWAY_PORT: String(gatewayPort),
+      GATEWAY_NO_OPEN: "1",
+      CLAUDE_3P_SYNC_DISABLED: "1",
+      CODEX_MODEL_CATALOG_PATH: catalogPath,
+      CODEX_MODELS_LIVE_DISABLED: "1",
+      CODEX_WRITE_MODEL_CATALOG: "",
+      CODEX_WRITE_MODEL_CATALOG_DISABLED: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(async () => {
+    if (gateway.exitCode == null) {
+      const exited = once(gateway, "exit");
+      gateway.kill();
+      await exited;
+    }
+  });
+  await waitForHealth(gatewayPort, gateway);
+
+  await assert.rejects(readFile(catalogPath, "utf8"));
+  assert.equal(await readFile(tomlPath, "utf8"), toml);
+
+  const saveOff = await fetch(`http://127.0.0.1:${gatewayPort}/v1/config/save`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-gateway-config-client": "codex",
+    },
+    body: JSON.stringify({
+      server: { host: "127.0.0.1", port: gatewayPort },
+      clients: { codex: { endpoints: [endpoint] } },
+    }),
+  });
+  assert.equal(saveOff.status, 200);
+  const offPayload = await saveOff.json();
+  assert.equal(offPayload.codex_model_catalog?.write_enabled, false);
+  await assert.rejects(readFile(catalogPath, "utf8"));
+  assert.equal(await readFile(tomlPath, "utf8"), toml);
+
+  const saveOn = await fetch(`http://127.0.0.1:${gatewayPort}/v1/config/save`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-gateway-config-client": "codex",
+    },
+    body: JSON.stringify({
+      server: { host: "127.0.0.1", port: gatewayPort },
+      clients: { codex: { sync_catalog: true, endpoints: [endpoint] } },
+    }),
+  });
+  assert.equal(saveOn.status, 200);
+  const onPayload = await saveOn.json();
+  assert.equal(onPayload.codex_model_catalog?.write_enabled, true);
+  const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
+  assert.equal(catalog.models.some((model) => model.slug === "third-party-a"), true);
+  assert.equal(await readFile(tomlPath, "utf8"), toml);
+});
+
 test("catalog combines a non-empty Desktop cache with newer bundled Codex models", async (t) => {
   const reservation = http.createServer();
   const gatewayPort = await listen(reservation);
@@ -226,6 +324,7 @@ test("catalog combines a non-empty Desktop cache with newer bundled Codex models
     server: { host: "127.0.0.1", port: gatewayPort },
     clients: {
       codex: {
+        sync_catalog: true,
         endpoints: [{
           id: "ep_chat",
           name: "chat",
@@ -242,6 +341,8 @@ test("catalog combines a non-empty Desktop cache with newer bundled Codex models
     cwd: ROOT,
     env: {
       ...process.env,
+      CODEX_WRITE_MODEL_CATALOG: "",
+      CODEX_WRITE_MODEL_CATALOG_DISABLED: "",
       HOME: homeDir,
       PATH: `${binDir}${path.delimiter}${process.env.PATH || ""}`,
       CODEX_CLI_PATH: fakeCodex,

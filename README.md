@@ -158,7 +158,7 @@ Set `ANTHROPIC_BASE_URL` in `~/.claude/settings.json` to point to Shrimp:
 ```
 
 ### 2. Codex Desktop
-Set base URL in `~/.codex/config.toml` or let Shrimp sync automatically:
+Set the base URL manually in `~/.codex/config.toml`. Saving a Codex node updates the gateway only; turn on catalog sync in the Codex page before a save refreshes the model catalog:
 
 ```toml
 model_provider = "local-gateway"

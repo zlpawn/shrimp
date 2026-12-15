@@ -216,6 +216,16 @@ test("Claude Code default chat endpoint excludes every capability purpose", asyn
   assert.match(updatedSource, /\.filter\(endpoint => !isCapabilityEndpointPurpose\(endpoint\.purpose\)\)/);
 });
 
+test("Codex catalog sync is off unless the page switch is enabled", async () => {
+  const html = await readSources();
+  const codexSection = html.match(/<section id="section-codex"[\s\S]*?<\/section>/)?.[0] || "";
+  assert.match(codexSection, /id="codex-catalog-sync-toggle"/);
+  assert.match(codexSection, /已关闭（默认）/);
+  assert.match(codexSection, /不会改写 ~\/\.codex\/config\.toml/);
+  assert.match(html, /sync_catalog === true/);
+  assert.match(html, /toggleCodexCatalogSync/);
+});
+
 test("Claude Code and Desktop guides describe automatic sync and restart only", async () => {
   const html = await readSources();
   const codeSection = html.match(/<section id="section-code"[\s\S]*?<\/section>/)?.[0] || "";

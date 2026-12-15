@@ -4752,6 +4752,7 @@ function render() {
     });
     renderClaudeCodeModelSlots();
     renderClaudeCodeSyncToggle();
+    renderCodexCatalogSyncToggle();
 
     // Keep selection valid after delete/reorder
     if (selectedEndpoint) {
@@ -4887,6 +4888,25 @@ function renderClaudeCodeSyncToggle() {
             : '已关闭（默认）：保存节点或快捷模型时，仅更新网关配置，不会修改本地 ~/.claude/settings.json。';
     }
 }
+
+function renderCodexCatalogSyncToggle() {
+    const toggle = document.getElementById('codex-catalog-sync-toggle') as HTMLInputElement | null;
+    const desc = document.getElementById('codex-catalog-sync-desc');
+    const enabled = config.clients?.codex?.sync_catalog === true;
+    if (toggle) toggle.checked = enabled;
+    if (desc) {
+        desc.textContent = enabled
+            ? '已开启：保存节点或本页配置时会刷新 ~/.codex/gateway-model-catalog.json。不会自动修改 ~/.codex/config.toml。'
+            : '已关闭（默认）：保存节点只更新网关配置，不会改写 ~/.codex/config.toml，也不会刷新模型目录。';
+    }
+}
+
+(window as any).toggleCodexCatalogSync = function(checked: boolean) {
+    if (!config.clients) (config as any).clients = {};
+    if (!config.clients.codex) (config.clients as any).codex = { endpoints: [] };
+    config.clients.codex.sync_catalog = Boolean(checked);
+    renderCodexCatalogSyncToggle();
+};
 
 (window as any).toggleClaudeCodeSync = function(checked: boolean) {
     if (!config.clients) (config as any).clients = {};
@@ -9625,7 +9645,7 @@ window.saveConfig = async function(options = {}) {
                 }
             } else if (options.scope === 'node' && options.client === 'codex') {
                 showToast(
-                    payload.codex_model_catalog?.exists
+                    payload.codex_model_catalog?.write_enabled
                         ? '节点已保存，Codex 模型目录已刷新'
                         : '节点已保存',
                     'success'
@@ -9654,7 +9674,7 @@ window.saveConfig = async function(options = {}) {
                 showToast('默认搜索节点已设置', 'success');
             } else if (options.scope === 'delete' && options.client === 'desktop' && payload.claude3pSync?.updated) {
                 showToast('节点已删除，Claude 3P 模型列表已同步', 'success');
-            } else if (options.scope === 'delete' && options.client === 'codex' && payload.codex_model_catalog?.exists) {
+            } else if (options.scope === 'delete' && options.client === 'codex' && payload.codex_model_catalog?.write_enabled) {
                 showToast('节点已删除，Codex 模型目录已刷新', 'success');
             } else if (options.scope === 'delete') {
                 showToast('节点已删除', 'success');
@@ -9680,7 +9700,7 @@ window.saveConfig = async function(options = {}) {
                 }
             } else if (options.scope === 'global' && options.client === 'codex') {
                 showToast(
-                    payload.codex_model_catalog?.exists
+                    payload.codex_model_catalog?.write_enabled
                         ? '配置已保存，Codex 模型目录已刷新'
                         : '配置已保存',
                     'success'
