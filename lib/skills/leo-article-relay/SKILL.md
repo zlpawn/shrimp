@@ -93,6 +93,22 @@ node <skillDir>/scripts/lark-sync-tree.mjs --dry-run --meta-only --no-jitter --f
 node <skillDir>/scripts/lark-sync-remote.mjs --host macc --local-jitter 10-60 --json
 ```
 
+#### Step 5: 持续更新单文档的章节级增量 Diff 追踪与两阶段发布（`lark-doc-diff.mjs`）
+当存在单篇持续追加内容的飞书长文档（如提示词合集、规范手册、FAQ 汇总），需要定期按章节/条目提取增量变更交由 Agent 精编合并到指定知识库或技能源码时，使用 `lark-doc-diff.mjs`：
+- **配置与状态全隔离在仓库外**：所有源文档 URL、SSH 主机别名、冷却周期与可选发布配置（仓库路径/部署目录）统一保存在 `~/.shrimp/skills/leo-article-relay/doc-diff-sources.json` 与 `doc-diff-state/<sourceId>/`。
+- **防风控两级探测**：支持源级 `minIntervalHours` 冷却、周末 0 请求跳过、`--local-jitter <min>-<max>` 本地随机抖动，先执行单次 `wiki +node-get` 校验 `obj_edit_time`，无变化不拉正文。
+- **代码块感知解析 + 两阶段发布**：按 `# 分类` / `## 条目` 切分（不误切代码块内部标题，剥离布局标签与图片 AI alt-text 防误报），`check` 生成 `pending-diff.md`，待 Agent 精编合入后调用 `publish` 可选执行镜像部署、限定范围 Git 提交推送并推进基线水位。
+
+```bash
+# 注册单文档增量源（可按需附加 publish 目标仓库与部署目录）
+node <skillDir>/scripts/lark-doc-diff.mjs add-source --id <sourceId> --name "<名称>" --url "<feishuWikiUrl>" --host <sshAlias> --min-interval-hours 60
+
+# 初始化基线 / 增量探测（带本地随机抖动）/ 完成精编后部署并推进水位
+node <skillDir>/scripts/lark-doc-diff.mjs seed --source <sourceId> --json
+node <skillDir>/scripts/lark-doc-diff.mjs check --source <sourceId> --local-jitter 10-45 --json
+node <skillDir>/scripts/lark-doc-diff.mjs publish --source <sourceId> --json
+```
+
 ---
 
 ### 3. 飞书富文本到 Craft 的映射规则
