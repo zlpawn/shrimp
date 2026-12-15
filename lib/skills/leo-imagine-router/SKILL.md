@@ -70,11 +70,13 @@ flowchart TD
 
 ### 🏛️ 4. 文博图鉴与建筑速写 (内置顶级 Cookbook)
 - **【博物馆图鉴式中文拆解】(`built-in:museum-deconstruction`)**：四区分割法，兼具真实写实主视觉、引线部位标注、局部特写、材质纹样与流转流程。（汉服、连弩、现代主战坦克、空间站等）
+- **【Knolling 顶视物品解构 & 制造级工程总图】(`built-in:knolling-engineering`)**：90° 垂直顶视 Bento Grid 商业解构摄影（带边缘金属工具与原物对照），或含三视图/零件图/爆炸图/剖视图/BOM 表的制造级工程图解，以及实景照片叠加白色技术蓝图线框。
 - **【建筑师手绘速写手稿】(`built-in:architectural-sketch`)**：反过度完成感，钢笔淡彩、铅笔辅助线、线条呼吸感与松弛手写笔记。（天坛、乐山大佛、应县木塔等）
 - **【维多利亚神秘学全览】(`built-in:tarot-archive`)**：羊皮纸旧底、黑金档案、塔罗牌阵与神圣几何符号。
 
 ### 📊 5. 高密度信息图与知识图解 (内置顶级 Cookbook)
 - **【马卡龙手绘科技/商业单页信息图】(`built-in:infographic-macaron`)**：#F5F0E8暖米纸、马卡龙圆角色块、手绘抖动线条（wobble）、珊瑚红强调色。（大模型发布、行业研报、商业模式）
+- **【16:9 卡通手绘摘要 & 彩色粉笔黑板板书】(`built-in:infographic-chalkboard-cartoon`)**：把长文/讨论/热点一键压缩为 16:9 横版手绘卡通信息图或哑光黑板彩色粉笔板书，严格保留原语言与高留白可读性。
 - **【数学与科学理论可视化】(`built-in:math-visualization`)**：优雅学术风、时域到频域分解、几何直觉与本质拆解。（傅里叶变换、算法直觉）
 - **【地景档案模型沙盘】(`built-in:landscape-archive`)**：30°-45°斜俯视物理沙盘切片模型，带外框严密比例尺、图例与指北针。（长城、珠峰、浦江天际线）
 
@@ -82,7 +84,7 @@ flowchart TD
 - **【3D 诗画卷轴世界海报】(`built-in:chinese-scroll-world`)**：悬浮展开的画卷作为视觉原点，微缩天地破卷而出，金箔烫印大字与印章。（城市文旅形象、宏大文学IP）
 - **【注入历史情绪内核的书法真迹】(`built-in:emotional-calligraphy`)**：拒绝冰冷临摹，将作者当时的悲愤、苍凉或沉郁注入墨色顿挫与字形欹正中，带自然残卷折痕。（祭侄文稿、报任安书、寒食帖）
 - **【敦煌唐代重彩壁画与沥粉贴金】(`built-in:dunhuang-fresco`)**：吴带当风铁线描、矿物重彩设色、龟裂风化泥壁与沥粉贴金剥落质感。（飞天神女、九色鹿、千手观音）
-- **【东方手绘双重曝光海报】(`built-in:oriental-double-exposure`)**：巨大侧脸主形融合写意山海云气卷轴叙事，纸本淡彩与大量留白。（红楼梦、刺客聂隐娘）
+- **【东方手绘双重曝光海报】(`built-in:oriental-double-exposure`)**：巨大侧脸主形融合写意山海云气卷轴叙事，或双人物对照剪影与中轴世界侵蚀融合。（红楼梦、刺客聂隐娘、黑神话×李清照）
 
 ### 🛍️ 7. 品牌商业提案与几何装置电商 (内置顶级 Cookbook)
 - **【4:5 品牌包装家族视觉系统】(`built-in:brand-packaging-system`)**：高完成度品牌包装全案展示，涵盖手提袋、礼盒、容器、标签吊牌与产品本体，少而精的高端商业摄影陈列。
@@ -99,7 +101,7 @@ flowchart TD
 - **【3D 毛毡针刺织物画像】(`built-in:felt-needle-art`)**：羊毛毡针刺毛绒、手工刺绣织物与立体微缩场景。
 - **【跨时代时空无缝融合】(`built-in:temporal-blending`)**：时代广场百年前与当今无缝过渡交融；上海外滩四季无缝全景长卷。
 - **【青田石金石篆刻印谱五印体系】(`built-in:seal-carving`)**：为名人/科技巨头定制姓名印、理念印、精神印、愿景印、项目印成套印谱。
-- **【生活美学与文创】(`built-in:lifestyle-merchandise`)**：宋朝人朋友圈（苏轼发东坡肉）、文学金句单页日历（地坛/小王子）、传统老黄历、反重力折叠城市。
+- **【生活美学与文创】(`built-in:lifestyle-merchandise`)**：宋朝人朋友圈（苏轼发东坡肉）、传统色工笔画书签套组、跨界 IP 联名明信片（小王子×SpaceX）、文学金句单页日历（地坛/小王子）、传统老黄历、复古旅行海报/诗意水彩绘本。
 
 ### 🛡️ 10. 通用高品质与功能出图 (内置通用 6 槽位引擎)
 - **【通用出图 / 架构图 / 封面图 / 局部修图】(`built-in-fallback`)**：严格遵循 6 槽位结构（用途/主体/场景/风格/构图/约束），防过度加料，局部图生图严格声明范围。
@@ -119,13 +121,15 @@ flowchart TD
 | **摄影双联抽象面板** | 摄影双联画、抽象记忆面板、原片锁定+抽象面板、Diptych、象牙白画廊展签、诗意衬线标题 | `photo-abstract-editorial` | 外部 Skill (`ZzzLc0405/photo-abstract-editorial`) |
 | **双重曝光剪影海报** | 剪影、海报、双重曝光、隐喻、叙事感、电影感人物轮廓 | `narrative-silhouette-prompt-generator` | 外部 Skill (`zlpawn/narrative-silhouette-prompt-generator`) |
 | **博物馆图鉴拆解** | 拆解图、汉服拆解、武器拆解、坦克拆解、机构剖面、博物馆展板、图鉴式信息图 | `built-in-cookbook:deconstruction` | 内置 `references/cookbook.md` 第 3.1 节 |
+| **Knolling 解构与工程总图** | Knolling、垂直顶视平铺、物品解构、实景蓝图叠加、OBJECT、三视图、爆炸图、BOM 表工程图 | `built-in-cookbook:knolling-engineering` | 内置 `references/cookbook.md` 第 3.4–3.7 节 |
 | **建筑师手绘速写** | 建筑速写、手绘手稿、天坛速写、大佛手稿、建筑笔记、未完成感、钢笔淡彩 | `built-in-cookbook:architectural-sketch` | 内置 `references/cookbook.md` 第 3.2 节 |
 | **马卡龙单页信息图** | 马卡龙信息图、手绘图解、发布会单页总结、研报图解、圆角卡片、科技图解 | `built-in-cookbook:infographic-macaron` | 内置 `references/cookbook.md` 第 6.1 节 |
+| **卡通摘要与粉笔板书** | 文本转信息图、卡通手绘信息图、彩色粉笔板书、黑板板书、16:9 知识总结图 | `built-in-cookbook:infographic-chalkboard-cartoon` | 内置 `references/cookbook.md` 第 6.7–6.8 节 |
 | **数学/理论概念可视化** | 数学信息图、傅里叶变换、几何直觉、理论直觉拆解、学术手绘海报 | `built-in-cookbook:math-visualization` | 内置 `references/cookbook.md` 第 6.3 节 |
 | **诗画卷轴世界海报** | 卷轴、诗画卷轴、悬浮画卷、纸面生长、东方3D海报、烫金标题 | `built-in-cookbook:chinese-scroll-world` | 内置 `references/cookbook.md` 第 1.8 节 |
 | **情绪书法真迹** | 书法真迹、祭侄文稿、报任安书、寒食帖、情绪注入、书法作品、宣纸残卷 | `built-in-cookbook:emotional-calligraphy` | 内置 `references/cookbook.md` 第 4.2 节 |
 | **敦煌重彩壁画** | 敦煌壁画、莫高窟、飞天神女、九色鹿、千手观音、重彩矿物、沥粉贴金 | `built-in-cookbook:dunhuang-fresco` | 内置 `references/cookbook.md` 第 4.4 节 |
-| **东方双重曝光海报** | 东方双重曝光、红楼梦海报、写意剪影、纸本淡墨、东方叙事海报 | `built-in-cookbook:oriental-double-exposure` | 内置 `references/cookbook.md` 第 1.1 节 |
+| **东方双重曝光海报** | 东方双重曝光、双人物对照融合、黑神话×李清照、红楼梦海报、写意剪影、纸本淡墨 | `built-in-cookbook:oriental-double-exposure` | 内置 `references/cookbook.md` 第 1.1 / 1.9 节 |
 | **品牌包装家族系统** | 品牌包装、包装全案、包装展示图、家族陈列、4:5竖版、VIS提案图 | `built-in-cookbook:brand-packaging-system` | 内置 `references/cookbook.md` 第 10.1 节 |
 | **极简几何装置产品海报**| 产品海报、几何装置、亚克力陈列、电商主视觉、水果产品海报、静物摄影 | `built-in-cookbook:geometric-product-kv` | 内置 `references/cookbook.md` 第 10.2 节 |
 | **短剧分镜插画** | 短剧分镜、12格分镜、分镜表、角色连贯分镜、末日废土分镜、电影镜头组 | `built-in-cookbook:storyboard-12frames` | 内置 `references/cookbook.md` 第 8.3 节 |
@@ -134,7 +138,8 @@ flowchart TD
 | **金石篆刻印谱** | 篆刻、印章设计、青田石印章、马斯克印章、五印体系、金石学印蜕 | `built-in-cookbook:seal-carving` | 内置 `references/cookbook.md` 第 9.10 节 |
 | **复古电影票根海报** | 电影票根、纪念票根、打孔撕票虚线、ADMIT ONE、电影周边收藏票 | `built-in-cookbook:collector-ticket` | 内置 `references/cookbook.md` 第 1.7 节 |
 | **科普百科卡与地景沙盘**| 竖版科普图、科普百科卡、长城3D沙盘、珠峰地景模型、地形图鉴 | `built-in-cookbook:science-landscape` | 内置 `references/cookbook.md` 第 5.1 / 5.3 节 |
-| **传统生活美学物料** | 宋朝朋友圈、传统老黄历、潮菜菜单、小王子日历、我与地坛日历、反重力城市 | `built-in-cookbook:lifestyle-tradition` | 内置 `references/cookbook.md` 第 6.4-6.6 / 9.3 节 |
+| **复古旅行/绘本/群像插画** | 复古旅行海报、丝网印刷插画、儿童绘本、水彩水粉绘本、黄金时刻动漫大合影 | `built-in-cookbook:vintage-storybook-illustration` | 内置 `references/cookbook.md` 第 2.15–2.17 节 |
+| **传统生活美学物料** | 宋朝朋友圈、传统老黄历、潮菜菜单、工笔画书签、跨界联名明信片、小王子日历、我与地坛日历、反重力城市 | `built-in-cookbook:lifestyle-tradition` | 内置 `references/cookbook.md` 第 6.4–6.6 / 9.3 / 9.11–9.15 节 |
 | **通用高质量出图** | 未匹配上述特定风格的常规文生图、技术架构图、封面、参考图局部重绘 | `built-in-fallback` | 遵循内置 `references/prompting.md` 6槽位规范 |
 
 ---
