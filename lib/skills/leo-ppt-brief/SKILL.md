@@ -38,9 +38,9 @@ description: 从周报、项目文档、OKR 和数据中整理年度述职、季
 2. **第 2 步 · 分类归位**：将碎片合并归类进概览数据、项目候选、AI 探索、成长反思素材 → 加载 `modules/organizing.md`。
 3. **第 3 步 · 项目排序与角度分配**：前三名分配「深度 / 广度 / 潜力」三角，**先给用户确认取舍**，其余进一览表 → 仍在 `modules/organizing.md`。
 4. **第 4 步 · 拉提炼表与列缺口清单**：从项目反推成长/反思/规划三列，缺口汇总一次问清用户 → 仍在 `modules/organizing.md`。
-5. **第 5 步 · 写按页整理稿**：对照 `modules/sections.md` 与当前 Profile 的页序和必填字段，按 `templates/brief-template.md` 撰写。
-6. **第 6 步 · 写逐页演讲稿**：整理稿确认后再动笔，加载 `modules/speech.md`，按 `templates/speech-template.md` 与 `config.yaml` 语速换算控时。
-7. **第 7 步 · 质量红线检查与交接**：交付前加载 `modules/quality.md` 逐项核验；通过后在整理稿末尾输出标准 **Handoff 卡片**，可直接交接给 `leo-ppt-router` 出片。
+5. **第 5 步 · 写整理稿（或述职文档）**：对照 `modules/sections.md` 与当前 Profile 撰写（**推荐起草顺序：先写透重点项目，再回写开篇定调与业绩概览**；PPT 场景按 `templates/brief-template.md`，纯书面场景按 `profiles/written-review.md`）。
+6. **第 6 步 · 写逐页演讲稿**：整理稿确认后再动笔，加载 `modules/speech.md`，按 `templates/speech-template.md` 与 `config.yaml` 语速换算控时（`written-review` 跳过此步）。
+7. **第 7 步 · 质量红线检查与交接**：交付前加载 `modules/quality.md` 逐项核验；PPT 场景通过后在整理稿末尾输出标准 **Handoff 卡片**，可直接交接给 `leo-ppt-router` 出片（`written-review` 跳过交接卡片）。
 
 ## 可插拔场景 Profile（单一结构来源）
 
@@ -49,6 +49,7 @@ description: 从周报、项目文档、OKR 和数据中整理年度述职、季
 | Profile ID | 适用场景 | 默认规模 | 定义文件 |
 | --- | --- | --- | --- |
 | `annual-review` | 年度述职 / 年终总结（默认标准版） | 10 页 | `profiles/annual-review.md` |
+| `written-review` | 飞书述职 / 绩效自评 / 书面总结（纯文档） | 6 节 | `profiles/written-review.md` |
 | `promotion-defense` | 晋升答辩（对照目标职级、加重潜力与跃迁） | 8–10 页 | `profiles/promotion-defense.md` |
 | `probation-review` | 试用期转正（聚焦交付、融入与前 3 个月规划） | 5–6 页 | `profiles/probation-review.md` |
 | `quarterly-review` | 季度 / 阶段复盘（短时高频、加重复盘） | 6 页 | `profiles/quarterly-review.md` |

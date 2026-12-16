@@ -19,6 +19,7 @@ test("leo-ppt-brief SKILL.md has valid frontmatter, size budget and links all mo
     "CHANGELOG.md",
     "README.md",
     "profiles/annual-review.md",
+    "profiles/written-review.md",
     "profiles/promotion-defense.md",
     "profiles/probation-review.md",
     "profiles/quarterly-review.md",
@@ -88,4 +89,24 @@ test("leo-ppt-brief is registered in managed-catalog.json and leaves leo-debrief
     fs.existsSync(path.join(ROOT, "lib", "skills", "leo-debrief-performance-master", "SKILL.md")),
     "leo-debrief-performance-master should remain untouched per Option B",
   );
+});
+
+test("leo-ppt-brief supports written-review profile, bottom-up drafting order and anti-manual guardrails", () => {
+  const written = read("profiles/written-review.md");
+  assert.match(written, /written-review/);
+  assert.match(written, /开篇定调/);
+  assert.match(written, /禁止写成“产品功能说明书”/);
+
+  const sections = read("modules/sections.md");
+  assert.match(sections, /先重点项目，再回写概览/);
+  assert.match(sections, /严禁写成产品功能说明书/);
+  assert.match(sections, /禁止用“效果待验证”作为整段收尾/);
+
+  const quality = read("modules/quality.md");
+  assert.match(quality, /主体性检查/);
+  assert.match(quality, /收尾强度检查/);
+  assert.match(quality, /职责转型/);
+
+  const intake = read("modules/intake.md");
+  assert.match(intake, /written-review\.md/);
 });
