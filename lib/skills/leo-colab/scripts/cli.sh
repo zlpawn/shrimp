@@ -3,10 +3,12 @@ set -euo pipefail
 usage() {
   echo "Usage: $0 status | install [X.Y.Z] | check | update | repair | uninstall --confirm"
   echo "       $0 login | logout | auth-status | usage | doctor"
+  echo "       $0 api <set-project|get-project|specs|runtimes|create|get|delete|sessions|exec|subscription> [args...]"
 }
 action=${1:-help}
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
+  api) shift; ;;
   install) [[ $# == 1 || ( $# == 2 && $2 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ) ]] || { usage; exit 2; } ;;
   uninstall) [[ $# == 2 && $2 == --confirm ]] || { usage; exit 2; } ;;
   status|check|update|repair|login|logout|auth-status|usage|doctor) [[ $# == 1 ]] || { usage; exit 2; } ;;
@@ -15,6 +17,11 @@ esac
 command -v uv >/dev/null || { echo '请先安装 uv' >&2; exit 1; }
 pkg=google-colab-cli
 bin="$(uv tool dir --bin)/colab"
+if [[ "$action" == api ]]; then
+  tool_py="$(uv tool dir)/$pkg/bin/python"
+  [[ -x "$tool_py" ]] || { echo 'uv 未管理 google-colab-cli，请先执行 install' >&2; exit 1; }
+  exec "$tool_py" "$(cd "$(dirname "$0")" && pwd)/api.py" "$@"
+fi
 active="$(command -v colab || true)"
 tools="$(uv tool list)"
 current="$(awk '$1=="google-colab-cli" {print $2}' <<<"$tools")"

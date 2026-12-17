@@ -35,6 +35,19 @@ description: "用 uv 安装、检查更新、升级、回退、修复或卸载 G
 | 检查 uv、CLI、PATH、网站和登录 | `bash scripts/cli.sh doctor` |
 | 用户要求退出时清除本地凭据 | `bash scripts/cli.sh logout` |
 
+## 新版 Colab API / MCP 模式（推荐，绕过旧版 `/tun/m/assign` 503）
+
+当官方 `colab new` 走旧版 `/tun/m/assign` 返回 503 时，可使用集成的 [scripts/api.py](scripts/api.py) 直连 `https://colaboratory.googleapis.com/mcp`（复用 `colab` OAuth 凭据 + 已启用 `colaboratory.googleapis.com` 的 GCP 配额项目 `X-Goog-User-Project`）：
+
+| 操作 | 命令 |
+| --- | --- |
+| 绑定默认 GCP 配额项目 | `bash scripts/cli.sh api set-project <GCP_PROJECT_ID>` |
+| 查询可用硬件规格与资格 | `bash scripts/cli.sh api specs` |
+| 列出当前活跃运行时 | `bash scripts/cli.sh api runtimes` |
+| 创建 GPU 运行时 | `bash scripts/cli.sh api create --gpu L4`（支持 `A100` / `L4` / `T4` / `G4`，加 `--high-mem` 请求高内存；临时无库存时可加 `--wait --retries 10 --interval 15` 温和轮询） |
+| 远程执行 Python 代码 | `bash scripts/cli.sh api exec <runtime> --code "..."` 或 `--file ./job.py` |
+| 释放运行时 | `bash scripts/cli.sh api delete <runtime>` |
+
 login 必须在用户可操作的交互终端运行。macOS 尝试打开 Google 页面，未自动打开时使用终端内的链接。让用户在 Google 页面授权并直接向终端粘贴授权码，输入隐藏。禁止在聊天中索取授权码。登录后会再次非交互查询会话，验证凭据可复用。logout 不会停止实例或撤销 Google 账号中的应用授权。
 
 auth-status、usage 和 doctor 不进入交互登录。返回 3 表示需要授权，其他错误需检查网络、钥匙串或权限。不要把网络故障判断为未登录。已有 ADC 的用户明确指定时直接用 `colab --auth=adc sessions` 等命令。不要用 `colab auth` 做本地登录。
