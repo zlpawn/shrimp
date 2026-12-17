@@ -1,0 +1,4 @@
+interface:
+  display_name: "Leo Colab"
+  short_description: "管理 Google Colab CLI 安装更新、云端 GPU 会话和批处理任务"
+  default_prompt: "用 $leo-colab 检查当前 Google Colab 会话与可用算力。"

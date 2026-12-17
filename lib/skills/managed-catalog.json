@@ -642,6 +642,20 @@
       "managed": true
     },
     {
+      "id": "leo-colab",
+      "name": "leo-colab",
+      "title": "Leo Colab 云端算力管理",
+      "summary": "通过 uv 安装、更新和修复 Google Colab 官方 CLI，管理 GPU 会话、远程运行 Python、取回结果并释放资源。",
+      "category": "ai",
+      "categoryLabel": "人工智能",
+      "icon": "☁️",
+      "featured": false,
+      "tags": ["colab", "google", "gpu", "uv", "云算力"],
+      "requiresDaemon": false,
+      "promoted": false,
+      "managed": true
+    },
+    {
       "id": "leo-autodl-imagine-video",
       "name": "leo-autodl-imagine-video",
       "title": "Leo AutoDL 云端生图与音画同步生视频",
