@@ -96,6 +96,12 @@ test -s "./result-$session.csv"
 
 核对结果格式、数量或校验和。执行本地 .ipynb 时同样用 exec -f，并检查本地输出 Notebook。脚本依赖的数据文件需另行上传。
 
+### 公网隧道与本机代理继承
+
+在 Colab 实例内通过 `cloudflared`（`*.trycloudflare.com`）等 Cloudflare 隧道暴露服务时，本机直连可能因 TLS/SNI 阻断失败（如 `SSL_ERROR_SYSCALL`）。从本机（`curl`、脚本或网关）访问 Cloudflare 隧道地址时，**尽量继承用户电脑配置的代理**：
+1. 优先读取环境变量 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（及其小写形式）；
+2. 若环境变量未设置，自动探测系统代理：macOS 通过 `scutil --proxy` 读取已启用的 `HTTPSProxy` / `HTTPProxy` / `SOCKSProxy`（`HTTPEnable=1` / `HTTPSEnable=1` / `SOCKSEnable=1`），Windows 读取注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 中 `ProxyEnable=1` 时的 `ProxyServer`。
+
 ## 释放和异常处理
 
 仅释放本任务新建且无需保留的会话，或用户明确要求停止的目标。停止会删除临时文件。目标不清时先列出候选，不使用全量停止。下载失败时先重试取回，仍失败且有未保存成果时保留并提示消耗。任务失败且无待取回数据时也要清理本次临时会话。
