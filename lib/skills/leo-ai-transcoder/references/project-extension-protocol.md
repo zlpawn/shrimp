@@ -52,12 +52,12 @@
    * 若当前工作目录（`cwd`）落在某个 `projects.<key>.workspace_root` 之下（或其子目录），优先自动匹配该 `<key>`；
    * 否则若用户在对话中显式点名某项目，匹配对应 `<key>`；
    * 否则回退到 `active_project`（仅学习通用理论时不强制绑定项目）。
-2. **解析知识与进度路径**：
+2. **解析知识与进度路径**（继续学习优先读总计划当前目标和最新决定。需要项目案例时再读项目进度，过期排期只供回顾）：
    * **通用理论学习进度**：`${anchors.obsidian_vault_root}/${anchors.learning_plan_subpath}`；
    * **项目专属学习进度**：`${anchors.obsidian_vault_root}/${projects.<key>.learning_plan_subpath}`；
    * **项目架构与面试题库**：`${anchors.obsidian_vault_root}/${projects.<key>.entry_doc_subpath}`（及 `vault_subpath` 下各文档）。
 3. **缺失路径、未登记项目与可选仓库容错**：
-   * **核心路径缺失或项目未登记**（如换到新电脑后 `obsidian_vault_root` / `workspace_root` 为空或磁盘不存在，或用户在具体项目中学习/温习但 `projects` 中尚无该项目条目）：立即暂停并**主动提醒用户**确认或提供当前机器上的实际目录（可附上自动探测到的候选），用户确认后写回 `config.json` 并更新 `updated_at`；
+   * **本轮确实依赖的核心路径缺失或目标项目未登记**（如换到新电脑后 `obsidian_vault_root` / `workspace_root` 为空或磁盘不存在，或用户在具体项目中学习/温习但 `projects` 中尚无该项目条目）：立即暂停并**主动提醒用户**确认或提供当前机器上的实际目录（可附上自动探测到的候选），用户确认后写回 `config.json` 并更新 `updated_at`；
    * **可选外部仓缺失**（如跨设备只拷贝了主工程目录、未拷贝外部关联仓）：若 `repos` 中某外部路径在磁盘不存在或为 `null`，**静默跳过该外部仓的同步/读取**，基于当前可见代码与 Obsidian 卡片正常推进，严禁阻塞或报错卡死。
 
 ---

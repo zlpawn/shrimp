@@ -580,8 +580,8 @@
     {
       "id": "leo-ai-transcoder",
       "name": "leo-ai-transcoder",
-      "title": "Leo AI Transcoder (Java 破壁转译)",
-      "summary": "面向传统 Java 后端工程师的 AI/Agent 认知破壁与面试转译中枢。以 Java 数据结构、面向对象、并发编程与微服务协作范式进行降维转译，剥离算法训练噪音，提炼高频面试真题与架构防御方案。支持对话交互答疑，在用户确认搞懂后主动引导沉淀至 Obsidian 或 Craft。",
+      "title": "Leo AI Transcoder (Java 后端的 AI Agent 工程与技术表达)",
+      "summary": "面向资深 Java 后端工程师。按 L1～L5 选择学习深度，用 Java 类比、源码与实测解释 AI 原理，结合项目训练技术选型、故障排查和效果评估，演练面试追问、日常交流与方案评审。支持沉淀到 Obsidian 或 Craft。",
       "category": "ai",
       "categoryLabel": "人工智能",
       "icon": "☕",
