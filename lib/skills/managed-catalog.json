@@ -601,8 +601,8 @@
     {
       "id": "leo-fe-transcoder",
       "name": "leo-fe-transcoder",
-      "title": "Leo FE Transcoder (前端破壁与全栈面试)",
-      "summary": "面向 Java 后端工程师的前端认知破壁与全栈面试教练：读锁文件探测项目实际的技术栈与版本（React 16～19、Vue 2/3、webpack / Vite / Next.js），按版本查本地官方文档、联网查 MDN 等可信站点，在无头 Chrome 里按项目版本实测组件行为，用 Java 心智与学习者自己的后端代码转译；结合项目真实代码讲到能看懂、改得动，并从项目和学习记录现出面试题，搞懂后引导沉淀至 Obsidian 或 Craft。",
+      "title": "Leo FE Transcoder (全栈面试与 AI 辅助前端交付)",
+      "summary": "面向资深 Java 后端工程师，从前端全景深入关键机制，结合项目代码评审技术方案、审查 AI 改动、设计验收场景和演练面试追问。按项目版本查证官方文档，用 Java 类比和浏览器实测解释前后端职责，支持沉淀到 Obsidian 或 Craft。",
       "category": "career",
       "categoryLabel": "职业与成长",
       "icon": "🧭",

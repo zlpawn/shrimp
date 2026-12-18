@@ -1,7 +1,7 @@
 {
   "name": "leo-fe-transcoder",
   "version": "0.1.0",
-  "description": "面向 Java 后端工程师的前端认知破壁与全栈面试教练技能",
+  "description": "面向 Java 后端工程师的全栈面试、技术方案评审与 AI 辅助前端交付教练",
   "type": "module",
   "private": true,
   "engines": {
