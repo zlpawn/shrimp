@@ -1,0 +1,12 @@
+{
+  "name": "leo-audio-router",
+  "version": "1.0.0",
+  "description": "Standalone, extensible audio source separation and speech denoising router managing audio-separator, demucs, and deepFilter with unified classified AI-MODEL caching.",
+  "type": "module",
+  "scripts": {
+    "doctor": "node scripts/router.mjs doctor --json",
+    "route": "node scripts/router.mjs route --json",
+    "models": "node scripts/router.mjs models --json",
+    "config": "node scripts/router.mjs config get --json"
+  }
+}
