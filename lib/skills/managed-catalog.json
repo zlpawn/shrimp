@@ -621,6 +621,29 @@
       "managed": true
     },
     {
+      "id": "leo-hb-pl",
+      "name": "leo-hb-pl",
+      "title": "汇报陪练",
+      "summary": "结合中文教材和真实工作，分次练习周会发言、书面述职和答辩。每次只改一处，可在 Obsidian 对照自己的两次表达，继续上次的练习。",
+      "category": "career",
+      "categoryLabel": "职业与成长",
+      "icon": "🎙️",
+      "featured": false,
+      "tags": [
+        "陪练",
+        "总结提炼",
+        "述职",
+        "汇报",
+        "写作",
+        "口头表达",
+        "向上沟通",
+        "答辩"
+      ],
+      "requiresDaemon": false,
+      "promoted": false,
+      "managed": true
+    },
+    {
       "id": "leo-lc-transcoder",
       "name": "leo-lc-transcoder",
       "title": "Leo LC Transcoder (算法面试教练)",

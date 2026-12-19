@@ -1,0 +1,4 @@
+interface:
+  display_name: "汇报陪练"
+  short_description: "结合中文职场场景，用真实工作练述职、周会发言和临场应答"
+  default_prompt: "用 $leo-hb-pl 接着上次的进度，陪我练一次中文汇报，先听我讲，今天只改一处。"
